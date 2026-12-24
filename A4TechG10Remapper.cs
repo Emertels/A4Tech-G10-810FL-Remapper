@@ -168,6 +168,7 @@ namespace A4TechG10Remapper
             cfg.Language = I18n.DetectSystemLanguage();
             if (!File.Exists(path))
             {
+                I18n.CurrentCode = cfg.Language;
                 cfg.Save(path);
                 return cfg;
             }
@@ -248,95 +249,105 @@ namespace A4TechG10Remapper
 
         public void Save(string path)
         {
-            var sb = new StringBuilder();
-            sb.AppendLine("# ====================================================================");
-            sb.AppendLine("# Configuração - A4Tech G10-810FL Remapper v" + Program.AppVersion);
-            sb.AppendLine("# ====================================================================");
-            sb.AppendLine("# Dispositivo: VID_09DA:PID_054F  |  Canal: MI_00&COL04 (0xFFA0:0x00A5)");
-            sb.AppendLine("# Cabeçalhos suportados: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)");
-            sb.AppendLine("#");
-            sb.AppendLine("# Como usar:");
-            sb.AppendLine("#   - Pela interface: abra o programa (duplo clique no .exe ou bandeja).");
-            sb.AppendLine("#   - Manualmente: edite abaixo e clique em 'Recarregar config.ini' na bandeja.");
-            sb.AppendLine("#   - Todas as alterações feitas pela interface são salvas automaticamente.");
-            sb.AppendLine("#");
-            sb.AppendLine("# -------------------- AÇÕES DISPONÍVEIS --------------------");
-            sb.AppendLine("# Padrão:");
-            sb.AppendLine("#   DEFAULT            -> Padrão de origem do botão (no 0x40 executa Duplo Clique)");
-            sb.AppendLine("#");
-            sb.AppendLine("# Cliques do mouse:");
-            sb.AppendLine("#   LEFT_CLICK         -> Clique esquerdo (pareado DOWN/UP)");
-            sb.AppendLine("#   RIGHT_CLICK        -> Clique direito (pareado DOWN/UP, contorno se EEPROM falhar)");
-            sb.AppendLine("#   MIDDLE_CLICK       -> Clique do scroll / meio (pareado DOWN/UP, auto-rolagem)");
-            sb.AppendLine("#   DOUBLE_CLICK       -> Duplo clique esquerdo rápido (~15ms)");
-            sb.AppendLine("#   BACK / FORWARD     -> Botões Voltar / Avançar");
-            sb.AppendLine("#");
-            sb.AppendLine("# Volume e mídia (com KEYEVENTF_EXTENDEDKEY):");
-            sb.AppendLine("#   VOL_UP / VOL_DOWN  -> Volume + / Volume - (suporta segurar p/ repetir)");
-            sb.AppendLine("#   MUTE               -> Mudo / Desmutar");
-            sb.AppendLine("#   PLAY_PAUSE         -> Play / Pause mídia");
-            sb.AppendLine("#   NEXT_TRACK         -> Próxima faixa");
-            sb.AppendLine("#   PREV_TRACK         -> Faixa anterior");
-            sb.AppendLine("#");
-            sb.AppendLine("# Velocidade do ponteiro / DPI simulado (Windows 1..20):");
-            sb.AppendLine("#   SPEED_CYCLE        -> Alterna entre os níveis de SPEED_CYCLE");
-            sb.AppendLine("#   SPEED_UP           -> Aumenta velocidade em SPEED_STEP");
-            sb.AppendLine("#   SPEED_DOWN         -> Diminui velocidade em SPEED_STEP");
-            sb.AppendLine("#   SPEED_RESET        -> Restaura velocidade padrão do Windows (10/20)");
-            sb.AppendLine("#");
-            sb.AppendLine("# Atalhos e teclas prontas:");
-            sb.AppendLine("#   COPY / PASTE / CUT / UNDO / REDO / SELECT_ALL");
-            sb.AppendLine("#   CLOSE_TAB / NEW_TAB / ALT_TAB / WIN_D / SCREENSHOT / TASK_MGR");
-            sb.AppendLine("#   ENTER / ESC / SPACE / BACKSPACE / DELETE / TAB");
-            sb.AppendLine("#   F1 .. F12 (e F13 .. F24 via combinação personalizada)");
-            sb.AppendLine("#");
-            sb.AppendLine("# Combinações personalizadas:");
-            sb.AppendLine("#   Modificadores: CTRL, SHIFT, ALT, WIN (sozinhos ou combinados com '+')");
-            sb.AppendLine("#   Exemplos: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN");
-            sb.AppendLine("#   Suporta também teclado numérico (NUM_*, NUM_+, etc.), ABNT2 e códigos VK_XX.");
-            sb.AppendLine("#");
-            sb.AppendLine("# -------------------- SEÇÃO [Buttons] ----------------------");
-            sb.AppendLine("#   BTN_SCROLL_LEFT_0x40  -> Botão ao lado do scroll (bloqueia win2.cn/g10)");
-            sb.AppendLine("#   BTN_BELOW_SCROLL_0x80 -> Botão abaixo do scroll (DPI)");
-            sb.AppendLine("#   BTN_SIDE1_0x08        -> Botão lateral 1 (Volume +)");
-            sb.AppendLine("#   BTN_SIDE2_0x10        -> Botão lateral 2 (Volume -)");
-            sb.AppendLine("#   BTN_MIDDLE_0x04       -> Clique do scroll");
-            sb.AppendLine("#   BTN_LEFT_0x01         -> Botão esquerdo (cuidado ao alterar!)");
-            sb.AppendLine("#   BTN_RIGHT_0x02        -> Botão direito");
-            sb.AppendLine("#   SCROLL_UP             -> Scroll para cima (+120)");
-            sb.AppendLine("#   SCROLL_DOWN           -> Scroll para baixo (-120)");
-            sb.AppendLine("# ====================================================================");
-            sb.AppendLine();
-            sb.AppendLine("[Buttons]");
-            sb.AppendLine("BTN_SCROLL_LEFT_0x40=" + Button0x40);
-            sb.AppendLine("BTN_BELOW_SCROLL_0x80=" + Button0x80);
-            sb.AppendLine("BTN_SIDE1_0x08=" + Button0x08);
-            sb.AppendLine("BTN_SIDE2_0x10=" + Button0x10);
-            sb.AppendLine("BTN_MIDDLE_0x04=" + Button0x04);
-            sb.AppendLine("BTN_LEFT_0x01=" + Button0x01);
-            sb.AppendLine("BTN_RIGHT_0x02=" + Button0x02);
-            sb.AppendLine("SCROLL_UP=" + ScrollUp);
-            sb.AppendLine("SCROLL_DOWN=" + ScrollDown);
-            sb.AppendLine();
-            sb.AppendLine("# -------------------- SEÇÃO [MouseSpeed] -------------------");
-            sb.AppendLine("#   SPEED_STEP    -> Passo usado por SPEED_UP / SPEED_DOWN (1..10)");
-            sb.AppendLine("#   SPEED_CYCLE   -> Níveis ativos de DPI simulado (800,1000,1200,1600,2000)");
-            sb.AppendLine("#   SCROLL_LINES  -> Linhas por giro do scroll no Windows (1..20)");
-            sb.AppendLine("#   HIDE_TRAY     -> true = oculta ícone na bandeja | false = visível");
-            sb.AppendLine("#   NOTIFICATIONS -> true = notificações gerais do Windows | false = silencioso");
-            sb.AppendLine("#   DPI_OSD       -> true = exibe aviso flutuante de DPI ao ciclar | false = oculto");
-            sb.AppendLine("#   CLOSE_TO_TRAY -> true = botão fechar minimiza p/ bandeja | false = encerra");
-            sb.AppendLine("#   LANGUAGE      -> Código do idioma (pt-BR, en-US, es-ES, fr-FR, de-DE, it-IT, ja-JP, ko-KR, zh-CN, ru-RU)");
-            sb.AppendLine("[MouseSpeed]");
-            sb.AppendLine("SPEED_STEP=" + SpeedStep);
-            sb.AppendLine("SPEED_CYCLE=" + SpeedCycleValues);
-            sb.AppendLine("SCROLL_LINES=" + ScrollLines);
-            sb.AppendLine("HIDE_TRAY=" + (HideTrayIcon ? "true" : "false"));
-            sb.AppendLine("NOTIFICATIONS=" + (ShowNotifications ? "true" : "false"));
-            sb.AppendLine("DPI_OSD=" + (ShowDpiOsd ? "true" : "false"));
-            sb.AppendLine("CLOSE_TO_TRAY=" + (CloseToTray ? "true" : "false"));
-            sb.AppendLine("LANGUAGE=" + I18n.NormalizeCode(Language));
-            File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
+            string lang = I18n.NormalizeCode(Language);
+            string prevLang = I18n.CurrentCode;
+            I18n.CurrentCode = lang;
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("# ====================================================================");
+                sb.AppendLine("# " + I18n.T("cfg_title") + " - A4Tech G10-810FL Remapper v" + Program.AppVersion);
+                sb.AppendLine("# ====================================================================");
+                sb.AppendLine("# " + I18n.T("cfg_device"));
+                sb.AppendLine("# " + I18n.T("cfg_headers"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_how_to_use"));
+                sb.AppendLine("#   - " + I18n.T("cfg_use_ui"));
+                sb.AppendLine("#   - " + I18n.T("cfg_use_manual"));
+                sb.AppendLine("#   - " + I18n.T("cfg_use_autosave"));
+                sb.AppendLine("#");
+                sb.AppendLine("# -------------------- " + I18n.T("cfg_sec_actions") + " --------------------");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_default"));
+                sb.AppendLine("#   DEFAULT            -> " + I18n.T("cfg_act_default"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_clicks"));
+                sb.AppendLine("#   LEFT_CLICK         -> " + I18n.T("cfg_act_left"));
+                sb.AppendLine("#   RIGHT_CLICK        -> " + I18n.T("cfg_act_right"));
+                sb.AppendLine("#   MIDDLE_CLICK       -> " + I18n.T("cfg_act_middle"));
+                sb.AppendLine("#   DOUBLE_CLICK       -> " + I18n.T("cfg_act_double"));
+                sb.AppendLine("#   BACK / FORWARD     -> " + I18n.T("cfg_act_backfwd"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_media"));
+                sb.AppendLine("#   VOL_UP / VOL_DOWN  -> " + I18n.T("cfg_act_vol"));
+                sb.AppendLine("#   MUTE               -> " + I18n.T("cfg_act_mute"));
+                sb.AppendLine("#   PLAY_PAUSE         -> " + I18n.T("cfg_act_play"));
+                sb.AppendLine("#   NEXT_TRACK         -> " + I18n.T("cfg_act_next"));
+                sb.AppendLine("#   PREV_TRACK         -> " + I18n.T("cfg_act_prev"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_speed"));
+                sb.AppendLine("#   SPEED_CYCLE        -> " + I18n.T("cfg_act_scycle"));
+                sb.AppendLine("#   SPEED_UP           -> " + I18n.T("cfg_act_sup"));
+                sb.AppendLine("#   SPEED_DOWN         -> " + I18n.T("cfg_act_sdown"));
+                sb.AppendLine("#   SPEED_RESET        -> " + I18n.T("cfg_act_sreset"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_shortcuts"));
+                sb.AppendLine("#   COPY / PASTE / CUT / UNDO / REDO / SELECT_ALL");
+                sb.AppendLine("#   CLOSE_TAB / NEW_TAB / ALT_TAB / WIN_D / SCREENSHOT / TASK_MGR");
+                sb.AppendLine("#   ENTER / ESC / SPACE / BACKSPACE / DELETE / TAB");
+                sb.AppendLine("#   " + I18n.T("cfg_act_fkeys"));
+                sb.AppendLine("#");
+                sb.AppendLine("# " + I18n.T("cfg_lbl_custom"));
+                sb.AppendLine("#   " + I18n.T("cfg_cust_mods"));
+                sb.AppendLine("#   " + I18n.T("cfg_cust_ex"));
+                sb.AppendLine("#   " + I18n.T("cfg_cust_extra"));
+                sb.AppendLine("#");
+                sb.AppendLine("# -------------------- " + I18n.T("cfg_sec_buttons") + " --------------------");
+                sb.AppendLine("#   BTN_SCROLL_LEFT_0x40  -> " + I18n.T("cfg_b_40"));
+                sb.AppendLine("#   BTN_BELOW_SCROLL_0x80 -> " + I18n.T("cfg_b_80"));
+                sb.AppendLine("#   BTN_SIDE1_0x08        -> " + I18n.T("cfg_b_08"));
+                sb.AppendLine("#   BTN_SIDE2_0x10        -> " + I18n.T("cfg_b_10"));
+                sb.AppendLine("#   BTN_MIDDLE_0x04       -> " + I18n.T("cfg_b_04"));
+                sb.AppendLine("#   BTN_LEFT_0x01         -> " + I18n.T("cfg_b_01"));
+                sb.AppendLine("#   BTN_RIGHT_0x02        -> " + I18n.T("cfg_b_02"));
+                sb.AppendLine("#   SCROLL_UP             -> " + I18n.T("cfg_b_sup"));
+                sb.AppendLine("#   SCROLL_DOWN           -> " + I18n.T("cfg_b_sdown"));
+                sb.AppendLine("# ====================================================================");
+                sb.AppendLine();
+                sb.AppendLine("[Buttons]");
+                sb.AppendLine("BTN_SCROLL_LEFT_0x40=" + Button0x40);
+                sb.AppendLine("BTN_BELOW_SCROLL_0x80=" + Button0x80);
+                sb.AppendLine("BTN_SIDE1_0x08=" + Button0x08);
+                sb.AppendLine("BTN_SIDE2_0x10=" + Button0x10);
+                sb.AppendLine("BTN_MIDDLE_0x04=" + Button0x04);
+                sb.AppendLine("BTN_LEFT_0x01=" + Button0x01);
+                sb.AppendLine("BTN_RIGHT_0x02=" + Button0x02);
+                sb.AppendLine("SCROLL_UP=" + ScrollUp);
+                sb.AppendLine("SCROLL_DOWN=" + ScrollDown);
+                sb.AppendLine();
+                sb.AppendLine("# -------------------- " + I18n.T("cfg_sec_speed") + " --------------------");
+                sb.AppendLine("#   SPEED_STEP    -> " + I18n.T("cfg_m_step"));
+                sb.AppendLine("#   SPEED_CYCLE   -> " + I18n.T("cfg_m_cycle"));
+                sb.AppendLine("#   SCROLL_LINES  -> " + I18n.T("cfg_m_scroll"));
+                sb.AppendLine("#   HIDE_TRAY     -> " + I18n.T("cfg_m_tray"));
+                sb.AppendLine("#   NOTIFICATIONS -> " + I18n.T("cfg_m_notify"));
+                sb.AppendLine("#   DPI_OSD       -> " + I18n.T("cfg_m_osd"));
+                sb.AppendLine("#   CLOSE_TO_TRAY -> " + I18n.T("cfg_m_close"));
+                sb.AppendLine("#   LANGUAGE      -> " + I18n.T("cfg_m_lang"));
+                sb.AppendLine("[MouseSpeed]");
+                sb.AppendLine("SPEED_STEP=" + SpeedStep);
+                sb.AppendLine("SPEED_CYCLE=" + SpeedCycleValues);
+                sb.AppendLine("SCROLL_LINES=" + ScrollLines);
+                sb.AppendLine("HIDE_TRAY=" + (HideTrayIcon ? "true" : "false"));
+                sb.AppendLine("NOTIFICATIONS=" + (ShowNotifications ? "true" : "false"));
+                sb.AppendLine("DPI_OSD=" + (ShowDpiOsd ? "true" : "false"));
+                sb.AppendLine("CLOSE_TO_TRAY=" + (CloseToTray ? "true" : "false"));
+                sb.AppendLine("LANGUAGE=" + lang);
+                File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
+            }
+            finally
+            {
+                I18n.CurrentCode = prevLang;
+            }
         }
     }
 
@@ -1058,6 +1069,160 @@ namespace A4TechG10Remapper
             Add("bname_40", "Ao lado do scroll", "Next to scroll", "Junto al scroll", "Près molette", "Neben Scrollrad", "Accanto rotella", "スクロール横", "스크롤 옆", "滚轮旁", "Рядом с колесом");
             Add("bname_80", "Abaixo do scroll", "Below scroll", "Bajo el scroll", "Sous molette", "Unter Scrollrad", "Sotto rotella", "スクロール下", "스크롤 아래", "滚轮下", "Под колесом");
             Add("bname_unk", "Desconhecido", "Unknown", "Desconocido", "Inconnu", "Unbekannt", "Sconosciuto", "不明", "알 수 없음", "未知", "Неизвестно");
+
+            // config.ini localized comments (10 languages)
+            Add("cfg_title", "Configuração", "Configuration", "Configuración", "Configuration", "Konfiguration", "Configurazione", "設定", "설정", "配置", "Конфигурация");
+            Add("cfg_device",
+                "Dispositivo: VID_09DA:PID_054F  |  Canal: MI_00&COL04 (0xFFA0:0x00A5)",
+                "Device: VID_09DA:PID_054F  |  Channel: MI_00&COL04 (0xFFA0:0x00A5)",
+                "Dispositivo: VID_09DA:PID_054F  |  Canal: MI_00&COL04 (0xFFA0:0x00A5)",
+                "Périphérique : VID_09DA:PID_054F  |  Canal : MI_00&COL04 (0xFFA0:0x00A5)",
+                "Gerät: VID_09DA:PID_054F  |  Kanal: MI_00&COL04 (0xFFA0:0x00A5)",
+                "Dispositivo: VID_09DA:PID_054F  |  Canale: MI_00&COL04 (0xFFA0:0x00A5)",
+                "デバイス: VID_09DA:PID_054F  |  チャネル: MI_00&COL04 (0xFFA0:0x00A5)",
+                "장치: VID_09DA:PID_054F  |  채널: MI_00&COL04 (0xFFA0:0x00A5)",
+                "设备: VID_09DA:PID_054F  |  通道: MI_00&COL04 (0xFFA0:0x00A5)",
+                "Устройство: VID_09DA:PID_054F  |  Канал: MI_00&COL04 (0xFFA0:0x00A5)");
+            Add("cfg_headers",
+                "Cabeçalhos suportados: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "Supported headers: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "Cabeceras compatibles: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "En-têtes pris en charge : 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "Unterstützte Header: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "Header supportati: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "対応ヘッダー: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "지원 헤더: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "支持的包头: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)",
+                "Поддерживаемые заголовки: 04 44 30 (125Hz), 04 41 2C (250Hz), 04 82 26 (500Hz)");
+            Add("cfg_how_to_use", "Como usar:", "How to use:", "Cómo usar:", "Utilisation :", "Verwendung:", "Come usare:", "使い方:", "사용 방법:", "使用方法:", "Как использовать:");
+            Add("cfg_use_ui",
+                "Pela interface: abra o programa (duplo clique no .exe ou bandeja).",
+                "Via UI: open the app (double-click the .exe or tray icon).",
+                "Mediante la interfaz: abre el programa (doble clic en el .exe o bandeja).",
+                "Via l'interface : ouvrez l'app (double-clic sur .exe ou barre système).",
+                "Über die Oberfläche: App öffnen (Doppelklick auf .exe oder Tray-Symbol).",
+                "Tramite interfaccia: apri il programma (doppio clic su .exe o tray).",
+                "UIから: .exe またはトレイアイコンをダブルクリックして開きます。",
+                "UI에서: .exe 또는 트레이 아이콘을 두 번 클릭하여 엽니다.",
+                "通过界面：双击 .exe 或托盘图标打开程序。",
+                "Через интерфейс: откройте .exe или значок в трее.");
+            Add("cfg_use_manual",
+                "Manualmente: edite abaixo e clique em 'Recarregar config.ini' na bandeja.",
+                "Manually: edit below and click 'Reload config.ini' in the tray menu.",
+                "Manualmente: edita abajo y haz clic en 'Recargar config.ini' en la bandeja.",
+                "Manuellement : modifiez ci-dessous puis 'Recharger config.ini' dans le tray.",
+                "Manuell: unten bearbeiten und im Tray auf 'config.ini neu laden' klicken.",
+                "Manualmente: modifica sotto e clicca 'Ricarica config.ini' nel tray.",
+                "手動: 下を編集後、トレイメニューの「config.ini を再読み込み」を実行。",
+                "수동: 아래 내용을 수정한 후 트레이에서 'config.ini 다시 불러오기' 클릭。",
+                "手动编辑：修改下方内容后，在托盘菜单点击「重新加载 config.ini」。",
+                "Вручную: измените ниже и нажмите «Перезагрузить config.ini» в трее.");
+            Add("cfg_use_autosave",
+                "Todas as alterações feitas pela interface são salvas automaticamente.",
+                "All changes made through the UI are saved automatically.",
+                "Todos los cambios hechos desde la interfaz se guardan automáticamente.",
+                "Toutes les modifications via l'interface sont enregistrées automatiquement.",
+                "Alle Änderungen in der Oberfläche werden automatisch gespeichert.",
+                "Tutte le modifiche effettuate dall'interfaccia vengono salvate automaticamente.",
+                "UI 上の変更はすべて自動的に保存されます。",
+                "UI에서 변경한 모든 사항은 자동으로 저장됩니다.",
+                "通过界面所做的所有更改都会自动保存。",
+                "Все изменения в интерфейсе сохраняются автоматически.");
+            Add("cfg_sec_actions", "AÇÕES DISPONÍVEIS", "AVAILABLE ACTIONS", "ACCIONES DISPONIBLES", "ACTIONS DISPONIBLES", "VERFÜGBARE AKTIONEN", "AZIONI DISPONIBILI", "利用可能なアクション", "사용 가능한 작업", "可用动作", "ДОСТУПНЫЕ ДЕЙСТВИЯ");
+            Add("cfg_lbl_default", "Padrão:", "Default:", "Predeterminado:", "Défaut :", "Standard:", "Predefinito:", "標準:", "기본값:", "默认:", "По умолчанию:");
+            Add("cfg_act_default",
+                "Padrão de origem do botão (no 0x40 executa Duplo Clique)",
+                "Original button default (on 0x40 runs Double Click)",
+                "Valor de fábrica del botón (en 0x40 ejecuta Doble Clic)",
+                "Fonction d'origine (sur 0x40 exécute Double-clic)",
+                "Werkseinstellung der Taste (bei 0x40: Doppelklick)",
+                "Predefinito originale del tasto (su 0x40 esegue Doppio Clic)",
+                "ボタンの標準動作 (0x40 ではダブルクリック)",
+                "버튼 기본 동작 (0x40에서는 더블 클릭 실행)",
+                "按键原厂默认（0x40 默认执行双击）",
+                "Исходная функция кнопки (на 0x40 — двойной клик)");
+            Add("cfg_lbl_clicks", "Cliques do mouse:", "Mouse clicks:", "Clics del ratón:", "Clics de souris :", "Mausklicks:", "Clic del mouse:", "マウスクリック:", "마우스 클릭:", "鼠标点击:", "Клики мыши:");
+            Add("cfg_act_left", "Clique esquerdo (pareado DOWN/UP)", "Left click (paired DOWN/UP)", "Clic izquierdo (DOWN/UP emparejado)", "Clic gauche (DOWN/UP appairé)", "Linksklick (gepaartes DOWN/UP)", "Clic sinistro (DOWN/UP accoppiato)", "左クリック (DOWN/UP ペア)", "왼쪽 클릭 (DOWN/UP 쌍)", "左键点击 (成对 DOWN/UP)", "Левый клик (парный DOWN/UP)");
+            Add("cfg_act_right", "Clique direito (pareado DOWN/UP, contorno se EEPROM falhar)", "Right click (paired DOWN/UP, EEPROM workaround)", "Clic derecho (DOWN/UP emparejado, solución EEPROM)", "Clic droit (DOWN/UP appairé, contournement EEPROM)", "Rechtsklick (gepaartes DOWN/UP, EEPROM-Workaround)", "Clic destro (DOWN/UP accoppiato, soluzione EEPROM)", "右クリック (DOWN/UP ペア、EEPROM 回避)", "오른쪽 클릭 (DOWN/UP 쌍, EEPROM 우회)", "右键点击 (成对 DOWN/UP，兼容 EEPROM 故障)", "Правый клик (парный DOWN/UP, обход EEPROM)");
+            Add("cfg_act_middle", "Clique do scroll / meio (pareado DOWN/UP, auto-rolagem)", "Middle / scroll click (paired DOWN/UP, auto-scroll)", "Clic central / scroll (DOWN/UP emparejado, auto-scroll)", "Clic milieu / molette (DOWN/UP appairé, défilement auto)", "Mittelklick (gepaartes DOWN/UP, Auto-Scroll)", "Clic centrale / rotella (DOWN/UP, scorrimento auto)", "中クリック / ホイール (DOWN/UP ペア、自動スクロール)", "가운데 / 휠 클릭 (DOWN/UP 쌍, 자동 스크롤)", "中键 / 滚轮点击 (成对 DOWN/UP，支持自动滚屏)", "Средний клик (парный DOWN/UP, автопрокрутка)");
+            Add("cfg_act_double", "Duplo clique esquerdo rápido (~15ms)", "Fast left double-click (~15ms)", "Doble clic izquierdo rápido (~15ms)", "Double-clic gauche rapide (~15ms)", "Schneller linker Doppelklick (~15ms)", "Doppio clic sinistro rapido (~15ms)", "高速左ダブルクリック (~15ms)", "빠른 왼쪽 더블 클릭 (~15ms)", "快速左键双击 (~15ms)", "Быстрый двойной левый клик (~15ms)");
+            Add("cfg_act_backfwd", "Botões Voltar / Avançar", "Browser Back / Forward buttons", "Botones Atrás / Adelante", "Boutons Précédent / Suivant", "Tasten Zurück / Vorwärts", "Pulsanti Indietro / Avanti", "戻る / 進むボタン", "뒤로 / 앞으로 버튼", "浏览器后退 / 前进", "Кнопки Назад / Вперед");
+            Add("cfg_lbl_media", "Volume e mídia (com KEYEVENTF_EXTENDEDKEY):", "Volume and media (with KEYEVENTF_EXTENDEDKEY):", "Volumen y multimedia (con KEYEVENTF_EXTENDEDKEY):", "Volume et média (avec KEYEVENTF_EXTENDEDKEY) :", "Lautstärke & Medien (mit KEYEVENTF_EXTENDEDKEY):", "Volume e media (con KEYEVENTF_EXTENDEDKEY):", "音量・メディア (KEYEVENTF_EXTENDEDKEY 対応):", "볼륨 및 미디어 (KEYEVENTF_EXTENDEDKEY 사용):", "音量与媒体 (使用 KEYEVENTF_EXTENDEDKEY):", "Громкость и медиа (с KEYEVENTF_EXTENDEDKEY):");
+            Add("cfg_act_vol", "Volume + / Volume - (suporta segurar p/ repetir)", "Volume + / Volume - (hold to repeat)", "Volumen + / Volumen - (mantener para repetir)", "Volume + / Volume - (maintenir pour répéter)", "Lauter + / Leiser - (halten zum Wiederholen)", "Volume + / Volume - (tieni premuto per ripetere)", "音量 + / 音量 - (長押し連射対応)", "볼륨 + / 볼륨 - (길게 눌러 반복)", "音量 + / 音量 - (长按连发)", "Громкость + / - (удержание повторяет)");
+            Add("cfg_act_mute", "Mudo / Desmutar", "Mute / Unmute", "Silenciar / Activar sonido", "Muet / Rétablir", "Stumm / Ton an", "Muto / Attiva audio", "ミュート切替", "음소거 / 해제", "静音 / 取消静音", "Выкл / Вкл звук");
+            Add("cfg_act_play", "Play / Pause mídia", "Media Play / Pause", "Reproducir / Pausa multimedia", "Lecture / Pause média", "Medien Wiedergabe / Pause", "Riproduci / Pausa media", "メディア再生 / 一時停止", "미디어 재생 / 일시 정지", "媒体播放 / 暂停", "Воспроизведение / Пауза");
+            Add("cfg_act_next", "Próxima faixa", "Next track", "Pista siguiente", "Piste suivante", "Nächster Titel", "Traccia successiva", "次のトラック", "다음 트랙", "下一曲", "Следующий трек");
+            Add("cfg_act_prev", "Faixa anterior", "Previous track", "Pista anterior", "Piste précédente", "Vorheriger Titel", "Traccia precedente", "前のトラック", "이전 트랙", "上一曲", "Предыдущий трек");
+            Add("cfg_lbl_speed", "Velocidade do ponteiro / DPI simulado (Windows 1..20):", "Pointer speed / simulated DPI (Windows 1..20):", "Velocidad del puntero / DPI simulado (Windows 1..20):", "Vitesse du pointeur / DPI simulé (Windows 1..20) :", "Zeigergeschwindigkeit / sim. DPI (Windows 1..20):", "Velocità puntatore / DPI simulato (Windows 1..20):", "ポインター速度 / 擬似DPI (Windows 1..20):", "포인터 속도 / 가상 DPI (Windows 1..20):", "指针速度 / 模拟 DPI (Windows 1..20):", "Скорость указателя / сим. DPI (Windows 1..20):");
+            Add("cfg_act_scycle", "Alterna entre os níveis de SPEED_CYCLE", "Cycles through the levels in SPEED_CYCLE", "Alterna entre los niveles de SPEED_CYCLE", "Alterne entre les niveaux de SPEED_CYCLE", "Wechselt durch die Stufen in SPEED_CYCLE", "Scorre tra i livelli di SPEED_CYCLE", "SPEED_CYCLE の各段階を切替", "SPEED_CYCLE 단계 순환", "在 SPEED_CYCLE 档位间循环", "Переключает уровни SPEED_CYCLE");
+            Add("cfg_act_sup", "Aumenta velocidade em SPEED_STEP", "Increases speed by SPEED_STEP", "Aumenta la velocidad en SPEED_STEP", "Augmente la vitesse de SPEED_STEP", "Erhöht Tempo um SPEED_STEP", "Aumenta la velocità di SPEED_STEP", "SPEED_STEP 分だけ速度を上げる", "SPEED_STEP 만큼 속도 증가", "按 SPEED_STEP 提高速度", "Увеличивает скорость на SPEED_STEP");
+            Add("cfg_act_sdown", "Diminui velocidade em SPEED_STEP", "Decreases speed by SPEED_STEP", "Reduce la velocidad en SPEED_STEP", "Réduit la vitesse de SPEED_STEP", "Verringert Tempo um SPEED_STEP", "Riduce la velocità di SPEED_STEP", "SPEED_STEP 分だけ速度を下げる", "SPEED_STEP 만큼 속도 감소", "按 SPEED_STEP 降低速度", "Уменьшает скорость на SPEED_STEP");
+            Add("cfg_act_sreset", "Restaura velocidade padrão do Windows (10/20)", "Restores default Windows speed (10/20)", "Restaura velocidad estándar de Windows (10/20)", "Restaure la vitesse Windows par défaut (10/20)", "Stellt Windows-Standardtempo wieder her (10/20)", "Ripristina velocità predefinita Windows (10/20)", "Windows 標準速度に戻す (10/20)", "Windows 기본 속도로 복원 (10/20)", "恢复 Windows 默认速度 (10/20)", "Восстанавливает скорость Windows (10/20)");
+            Add("cfg_lbl_shortcuts", "Atalhos e teclas prontas:", "Built-in shortcuts and keys:", "Atajos y teclas integrados:", "Raccourcis et touches intégrés :", "Integrierte Kürzel und Tasten:", "Scorciatoie e tasti predefiniti:", "内蔵ショートカットとキー:", "내장 단축키 및 키:", "内置快捷键与按键:", "Встроенные сочетания и клавиши:");
+            Add("cfg_act_fkeys", "F1 .. F12 (e F13 .. F24 via combinação personalizada)", "F1 .. F12 (and F13 .. F24 via custom key combination)", "F1 .. F12 (y F13 .. F24 con combinación personalizada)", "F1 .. F12 (et F13 .. F24 via combinaison personnalisée)", "F1 .. F12 (sowie F13 .. F24 per Kombination)", "F1 .. F12 (e F13 .. F24 tramite combinazione personalizzata)", "F1 .. F12 (カスタム入力で F13 .. F24 も対応)", "F1 .. F12 (사용자 지정으로 F13 .. F24 지원)", "F1 .. F12 (自定义组合键支持 F13 .. F24)", "F1 .. F12 (а F13 .. F24 через свое сочетание)");
+            Add("cfg_lbl_custom", "Combinações personalizadas:", "Custom combinations:", "Combinaciones personalizadas:", "Combinaisons personnalisées :", "Benutzerdefinierte Kombinationen:", "Combinazioni personalizzate:", "カスタム組み合わせ:", "사용자 지정 조합:", "自定义组合键:", "Пользовательские сочетания:");
+            Add("cfg_cust_mods",
+                "Modificadores: CTRL, SHIFT, ALT, WIN (sozinhos ou combinados com '+')",
+                "Modifiers: CTRL, SHIFT, ALT, WIN (standalone or combined with '+')",
+                "Modificadores: CTRL, SHIFT, ALT, WIN (solos o combinados con '+')",
+                "Modificateurs : CTRL, SHIFT, ALT, WIN (seuls ou avec '+')",
+                "Modifikatoren: CTRL, SHIFT, ALT, WIN (einzeln oder mit '+')",
+                "Modificatori: CTRL, SHIFT, ALT, WIN (singoli o uniti con '+')",
+                "修飾キー: CTRL, SHIFT, ALT, WIN (単独または '+' で結合)",
+                "보조 키: CTRL, SHIFT, ALT, WIN (단독 또는 '+'로 조합)",
+                "修饰键：CTRL、SHIFT、ALT、WIN（可单独使用或用 '+' 组合）",
+                "Модификаторы: CTRL, SHIFT, ALT, WIN (отдельно или через '+')");
+            Add("cfg_cust_ex",
+                "Exemplos: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "Examples: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "Ejemplos: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "Exemples : F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "Beispiele: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "Esempi: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "例: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "예: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN",
+                "示例：F1、CTRL+SHIFT+M、SHIFT+CTRL+ALT、WIN+SHIFT+S、PAUSE、PRINTSCREEN",
+                "Примеры: F1, CTRL+SHIFT+M, SHIFT+CTRL+ALT, WIN+SHIFT+S, PAUSE, PRINTSCREEN");
+            Add("cfg_cust_extra",
+                "Suporta também teclado numérico (NUM_*, NUM_+, etc.), ABNT2 e códigos VK_XX.",
+                "Also supports numpad (NUM_*, NUM_+, etc.), ABNT2 and VK_XX codes.",
+                "También admite teclado numérico (NUM_*, NUM_+, etc.), ABNT2 y códigos VK_XX.",
+                "Prend aussi en charge le pavé numérique (NUM_*, etc.), ABNT2 et codes VK_XX.",
+                "Unterstützt auch Ziffernblock (NUM_*, etc.), ABNT2 und VK_XX-Codes.",
+                "Supporta anche tastierino numerico (NUM_*, etc.), ABNT2 e codici VK_XX.",
+                "テンキー (NUM_* など)、ABNT2、VK_XX コードにも対応。",
+                "숫자 패드(NUM_* 등), ABNT2 및 VK_XX 코드도 지원합니다.",
+                "还支持小键盘 (NUM_*、NUM_+ 等)、ABNT2 与 VK_XX 键码。",
+                "Также поддерживаются numpad (NUM_* и т. д.), ABNT2 и коды VK_XX.");
+            Add("cfg_sec_buttons", "SEÇÃO [Buttons]", "[Buttons] SECTION", "SECCIÓN [Buttons]", "SECTION [Buttons]", "ABSCHNITT [Buttons]", "SEZIONE [Buttons]", "[Buttons] セクション", "[Buttons] 섹션", "[Buttons] 部分", "РАЗДЕЛ [Buttons]");
+            Add("cfg_b_40", "Botão ao lado do scroll (bloqueia win2.cn/g10)", "Button next to scroll (blocks win2.cn/g10)", "Botón junto al scroll (bloquea win2.cn/g10)", "Bouton près de la molette (bloque win2.cn/g10)", "Taste neben Scrollrad (blockiert win2.cn/g10)", "Tasto accanto allo scroll (blocca win2.cn/g10)", "スクロール横ボタン (win2.cn/g10 をブロック)", "스크롤 옆 버튼 (win2.cn/g10 차단)", "滚轮旁按键 (拦截 win2.cn/g10)", "Кнопка рядом с колесом (блокирует win2.cn/g10)");
+            Add("cfg_b_80", "Botão abaixo do scroll (DPI)", "Button below scroll (DPI)", "Botón bajo el scroll (DPI)", "Bouton sous la molette (DPI)", "Taste unter Scrollrad (DPI)", "Tasto sotto lo scroll (DPI)", "スクロール下ボタン (DPI)", "스크롤 아래 버튼 (DPI)", "滚轮下方按键 (DPI)", "Кнопка под колесом (DPI)");
+            Add("cfg_b_08", "Botão lateral 1 (Volume +)", "Side button 1 (Volume +)", "Botón lateral 1 (Volumen +)", "Bouton latéral 1 (Volume +)", "Seitentaste 1 (Lauter +)", "Pulsante laterale 1 (Volume +)", "サイドボタン 1 (音量 +)", "측면 버튼 1 (볼륨 +)", "侧键 1 (音量 +)", "Боковая кнопка 1 (Громкость +)");
+            Add("cfg_b_10", "Botão lateral 2 (Volume -)", "Side button 2 (Volume -)", "Botón lateral 2 (Volumen -)", "Bouton latéral 2 (Volume -)", "Seitentaste 2 (Leiser -)", "Pulsante laterale 2 (Volume -)", "サイドボタン 2 (音量 -)", "측면 버튼 2 (볼륨 -)", "侧键 2 (音量 -)", "Боковая кнопка 2 (Громкость -)");
+            Add("cfg_b_04", "Clique do scroll", "Scroll click (middle)", "Clic del scroll (central)", "Clic molette (milieu)", "Mittelklick (Scrollrad)", "Clic rotella (centrale)", "スクロールクリック (中)", "스크롤 클릭 (가운데)", "滚轮点击 (中键)", "Нажатие колеса (средняя)");
+            Add("cfg_b_01", "Botão esquerdo (cuidado ao alterar!)", "Left button (be careful when changing!)", "Botón izquierdo (¡cuidado al cambiar!)", "Bouton gauche (prudence !)", "Linke Taste (Vorsicht beim Ändern!)", "Tasto sinistro (attenzione!)", "左ボタン (変更注意!)", "왼쪽 버튼 (변경 시 주의!)", "左键 (修改请谨慎！)", "Левая кнопка (осторожно!)");
+            Add("cfg_b_02", "Botão direito", "Right button", "Botón derecho", "Bouton droit", "Rechte Taste", "Tasto destro", "右ボタン", "오른쪽 버튼", "右键", "Правая кнопка");
+            Add("cfg_b_sup", "Scroll para cima (+120)", "Scroll up (+120)", "Scroll arriba (+120)", "Défilement haut (+120)", "Hochscrollen (+120)", "Scorri su (+120)", "上スクロール (+120)", "위로 스크롤 (+120)", "向上滚动 (+120)", "Прокрутка вверх (+120)");
+            Add("cfg_b_sdown", "Scroll para baixo (-120)", "Scroll down (-120)", "Scroll abajo (-120)", "Défilement bas (-120)", "Runterscrollen (-120)", "Scorri giù (-120)", "下スクロール (-120)", "아래로 스크롤 (-120)", "向下滚动 (-120)", "Прокрутка вниз (-120)");
+            Add("cfg_sec_speed", "SEÇÃO [MouseSpeed]", "[MouseSpeed] SECTION", "SECCIÓN [MouseSpeed]", "SECTION [MouseSpeed]", "ABSCHNITT [MouseSpeed]", "SEZIONE [MouseSpeed]", "[MouseSpeed] セクション", "[MouseSpeed] 섹션", "[MouseSpeed] 部分", "РАЗДЕЛ [MouseSpeed]");
+            Add("cfg_m_step", "Passo usado por SPEED_UP / SPEED_DOWN (1..10)", "Step used by SPEED_UP / SPEED_DOWN (1..10)", "Paso usado por SPEED_UP / SPEED_DOWN (1..10)", "Pas utilisé par SPEED_UP / SPEED_DOWN (1..10)", "Schrittweite für SPEED_UP / SPEED_DOWN (1..10)", "Passo usato da SPEED_UP / SPEED_DOWN (1..10)", "SPEED_UP / SPEED_DOWN の増減幅 (1..10)", "SPEED_UP / SPEED_DOWN 단계 값 (1..10)", "SPEED_UP / SPEED_DOWN 步长 (1..10)", "Шаг для SPEED_UP / SPEED_DOWN (1..10)");
+            Add("cfg_m_cycle", "Níveis ativos de DPI simulado (800,1000,1200,1600,2000)", "Active simulated DPI levels (800,1000,1200,1600,2000)", "Niveles activos de DPI simulado (800,1000,1200,1600,2000)", "Niveaux actifs de DPI simulé (800,1000,1200,1600,2000)", "Aktive simulierte DPI-Stufen (800,1000,1200,1600,2000)", "Livelli DPI simulati attivi (800,1000,1200,1600,2000)", "有効な擬似 DPI 段階 (800,1000,1200,1600,2000)", "활성 가상 DPI 단계 (800,1000,1200,1600,2000)", "启用的模拟 DPI 档位 (800,1000,1200,1600,2000)", "Активные уровни сим. DPI (800,1000,1200,1600,2000)");
+            Add("cfg_m_scroll", "Linhas por giro do scroll no Windows (1..20)", "Lines per scroll wheel notch in Windows (1..20)", "Líneas por giro del scroll en Windows (1..20)", "Lignes par cran de molette Windows (1..20)", "Zeilen pro Mausrad-Rastung in Windows (1..20)", "Righe per scatto rotella in Windows (1..20)", "Windows のスクロール行数 (1..20)", "Windows 휠 스크롤 줄 수 (1..20)", "Windows 每次滚轮滚动行数 (1..20)", "Строк за щелчок колеса в Windows (1..20)");
+            Add("cfg_m_tray", "true = oculta ícone na bandeja | false = visível", "true = hide tray icon | false = visible", "true = ocultar icono en bandeja | false = visible", "true = masquer icône tray | false = visible", "true = Tray-Symbol ausblenden | false = sichtbar", "true = nascondi icona tray | false = visibile", "true = トレイアイコン非表示 | false = 表示", "true = 트레이 아이콘 숨김 | false = 표시", "true = 隐藏托盘图标 | false = 显示", "true = скрыть значок в трее | false = показывать");
+            Add("cfg_m_notify", "true = notificações gerais do Windows | false = silencioso", "true = general Windows notifications | false = silent", "true = notificaciones generales | false = silencioso", "true = notifications générales | false = silencieux", "true = allgemeine Meldungen | false = lautlos", "true = notifiche generali Windows | false = silenzioso", "true = 一般通知を表示 | false = サイレント", "true = 일반 알림 표시 | false = 무음", "true = 启用常规通知 | false = 静音", "true = общие уведомления | false = тихо");
+            Add("cfg_m_osd", "true = exibe aviso flutuante de DPI ao ciclar | false = oculto", "true = show floating DPI OSD when cycling | false = hidden", "true = mostrar aviso flotante de DPI | false = oculto", "true = afficher l'OSD DPI flottant | false = masqué", "true = schwebendes DPI-OSD anzeigen | false = aus", "true = mostra OSD DPI fluttuante | false = nascosto", "true = DPI 切替時に浮動 OSD 表示 | false = 非表示", "true = DPI 전환 시 OSD 표시 | false = 숨김", "true = 切换 DPI 时显示浮窗 | false = 隐藏", "true = показывать индикатор DPI | false = скрыто");
+            Add("cfg_m_close", "true = botão fechar minimiza p/ bandeja | false = encerra", "true = close button minimizes to tray | false = exits", "true = cerrar minimiza a la bandeja | false = sale", "true = fermer réduit dans le tray | false = quitte", "true = Schließen minimiert in Tray | false = beendet", "true = chiudi riduce nel tray | false = esce", "true = 閉じるでトレイ最小化 | false = 終了", "true = 닫기 시 트레이 최소화 | false = 종료", "true = 关闭最小化到托盘 | false = 直接退出", "true = закрытие сворачивает в трей | false = выход");
+            Add("cfg_m_lang",
+                "Código do idioma (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Language code (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Código de idioma (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Code langue (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Sprachcode (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Codice lingua (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "言語コード (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "언어 코드 (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "语言代码 (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)",
+                "Код языка (de-DE, en-US, es-ES, fr-FR, it-IT, pt-BR, ru-RU, ja-JP, ko-KR, zh-CN)");
         }
 
         private static void Add(string key, string pt, string en, string es, string fr, string de, string it, string ja, string ko, string zh, string ru)
@@ -5314,7 +5479,7 @@ namespace A4TechG10Remapper
                 Margin = new Padding(0)
             };
             DwmThemeHelper.StyleAccentButton(btnOpenIni, Color.FromArgb(245, 130, 32), Color.FromArgb(88, 52, 26), Color.FromArgb(145, 76, 22));
-            btnOpenIni.Click += (s, e) => Process.Start("notepad.exe", Program.ConfigPath);
+            btnOpenIni.Click += (s, e) => { SaveConfigOnly(); Process.Start("notepad.exe", Program.ConfigPath); };
 
             rightBtns.Controls.Add(btnExit);
             rightBtns.Controls.Add(btnLog);
