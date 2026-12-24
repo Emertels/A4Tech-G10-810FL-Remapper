@@ -73,8 +73,21 @@ The **A4Tech G10-810FL** ships with firmware behaviors that are hard to tame wit
   - Built-in real-time USB polling rate monitor (`Hz`) via `WM_INPUT` (`MI_01`).
   - Dockable log window with separate toggles for **heartbeat / raw scroll** and **mouse movement (`MI_01`)**.
 - **🌐 Native 10-Language Support (alphabetical order):**
-  - Compact top-right selector (`PT-BR ▾`) that switches the entire UI, tabs, actions, tray menu, Hz meter, live log, and *About / Tips* tab instantly (persisted as `LANGUAGE=` in `config.ini`), with automatic Windows locale detection on first launch:
-    - **Deutsch** (`de-DE`) · **English** (`en-US`) · **Español** (`es-ES`) · **Français** (`fr-FR`) · **Italiano** (`it-IT`) · **Português (BR)** (`pt-BR`) · **Русский** (`ru-RU`) · **日本語** (`ja-JP`) · **한국어** (`ko-KR`) · **简体中文** (`zh-CN`)
+  - Compact top-right selector (`PT-BR ▾`) that switches the entire UI, tabs, actions, tray menu, Hz meter, live log, and *About / Tips* tab instantly (persisted as `LANGUAGE=` in `config.ini`), with automatic Windows locale detection on first launch.
+
+| # | Language | Code | Selector label |
+| :-: | :--- | :---: | :---: |
+| 1 | **Deutsch** | `de-DE` | `DE` |
+| 2 | **English** | `en-US` | `EN` |
+| 3 | **Español** | `es-ES` | `ES` |
+| 4 | **Français** | `fr-FR` | `FR` |
+| 5 | **Italiano** | `it-IT` | `IT` |
+| 6 | **Português (BR)** | `pt-BR` | `PT-BR` |
+| 7 | **Русский** | `ru-RU` | `RU` |
+| 8 | **日本語** | `ja-JP` | `JA` |
+| 9 | **한국어** | `ko-KR` | `KO` |
+| 10 | **简体中文** | `zh-CN` | `ZH` |
+
 - **🔗 Quick Links in *About / Tips*:**
   - NocturneDock-style buttons for **GitHub**, **YouTube**, **Discord**, and **Ko-fi**.
 - **🎨 Dark Rounded Portable UI:** smooth rounded corners on both Windows 10 and 11, live **Active / Idle (4 s)** presence detection in the tray, and instant auto-save to `config.ini`.

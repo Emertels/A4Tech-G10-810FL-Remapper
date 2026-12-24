@@ -73,8 +73,21 @@ O **A4Tech G10-810FL Remapper** é um único executável nativo em C# (.NET Fram
   - Medidor integrado da taxa de relatório real em Hz via `WM_INPUT` (`MI_01`).
   - Janela de log acoplável com filtros independentes para **heartbeat / scroll raw** e **movimento do mouse (`MI_01`)**.
 - **🌐 Suporte Nativo a 10 Idiomas (em ordem alfabética):**
-  - Seletor compacto no canto superior direito (`PT-BR ▾`) que troca toda a interface, abas, ações, bandeja, medidor de Hz, log e aba *Sobre / Dicas* instantaneamente (salvo em `LANGUAGE=` no `config.ini`), com detecção automática do idioma do Windows na primeira execução:
-    - **Deutsch** (`de-DE`) · **English** (`en-US`) · **Español** (`es-ES`) · **Français** (`fr-FR`) · **Italiano** (`it-IT`) · **Português (BR)** (`pt-BR`) · **Русский** (`ru-RU`) · **日本語** (`ja-JP`) · **한국어** (`ko-KR`) · **简体中文** (`zh-CN`)
+  - Seletor compacto no canto superior direito (`PT-BR ▾`) que troca toda a interface, abas, ações, bandeja, medidor de Hz, log e aba *Sobre / Dicas* instantaneamente (salvo em `LANGUAGE=` no `config.ini`), com detecção automática do idioma do Windows na primeira execução.
+
+| # | Idioma | Código | Rótulo no seletor |
+| :-: | :--- | :---: | :---: |
+| 1 | **Deutsch** | `de-DE` | `DE` |
+| 2 | **English** | `en-US` | `EN` |
+| 3 | **Español** | `es-ES` | `ES` |
+| 4 | **Français** | `fr-FR` | `FR` |
+| 5 | **Italiano** | `it-IT` | `IT` |
+| 6 | **Português (BR)** | `pt-BR` | `PT-BR` |
+| 7 | **Русский** | `ru-RU` | `RU` |
+| 8 | **日本語** | `ja-JP` | `JA` |
+| 9 | **한국어** | `ko-KR` | `KO` |
+| 10 | **简体中文** | `zh-CN` | `ZH` |
+
 - **🔗 Links Rápidos na aba *Sobre / Dicas*:**
   - Botões no estilo do NocturneDock para **GitHub**, **YouTube**, **Discord** e **Ko-fi**.
 - **🎨 Interface Escura Arredondada e Portátil:** funciona no Windows 10 e 11 com cantos arredondados reais, detecção automática de status **Ativo / Em repouso (4 s)** e salvamento instantâneo em `config.ini`.
