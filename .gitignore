@@ -1,0 +1,8 @@
+*.zip
+*.exe
+*.log
+*.tmp
+config.ini
+LEIA-ME.txt
+.DS_Store
+Thumbs.db
