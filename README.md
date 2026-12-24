@@ -14,6 +14,10 @@
 
 Utilitário leve, portátil e nativo para Windows desenvolvido por **Emerson Teles** (`@Emertels`) para substituir por completo o software legado *G10 Multi-Mode / Office Shuttle* do mouse sem fio **A4Tech G10-810FL** (`VID_09DA&PID_054F`), sem precisar instalar drivers antigos nem suítes pesadas em segundo plano.
 
+<p align="center">
+  <img src="MOUSE.png" alt="Interface principal do A4Tech G10-810FL Remapper" width="85%">
+</p>
+
 ---
 
 ## 📋 Sumário
@@ -97,6 +101,7 @@ A4Tech-G10-810FL-Remapper/
 ├── A4TechG10Remapper.cs   # Código-fonte único em C# 5 (.NET Framework 4.0+)
 ├── app.ico                # Ícone embutido no executável e bandeja
 ├── build.bat              # Script de compilação nativa via csc.exe
+├── MOUSE.png              # Captura da interface principal (Botões do Mouse)
 ├── README.md              # Apresentação do projeto em Português
 ├── README.en.md           # Apresentação do projeto em Inglês
 ├── MANUAL.md              # Mini manual de uso (PT-BR)
