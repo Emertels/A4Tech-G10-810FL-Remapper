@@ -1,7 +1,7 @@
 # 🖱️ A4Tech G10-810FL Remapper
 
 <p align="center">
-  <b>🇧🇷 Português</b> | <a href="README.en.md">🇺🇸 English</a> | <a href="MANUAL.md">📖 Manual</a> | <a href="AGENTS.md">🤖 AGENTS.md</a>
+  <b>🇧🇷 Português</b> | <a href="README.en.md">🇺🇸 English</a>
 </p>
 
 <p align="center">
