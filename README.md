@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/.NET%20Framework-4.0%2B%20(C%23%205)-512BD4.svg" alt=".NET Framework">
   <a href="https://www.microsoft.com/windows"><img src="https://img.shields.io/badge/OS-Windows%2010%20%2F%2011-0078D6.svg" alt="Windows"></a>
   <img src="https://img.shields.io/badge/Hardware-VID__09DA%3APID__054F-F58220.svg" alt="VID_09DA:PID_054F">
+  <img src="https://img.shields.io/badge/i18n-10%20Idiomas-success.svg" alt="10 Idiomas">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-brightgreen.svg" alt="Licença MIT"></a>
 </p>
 
@@ -16,6 +17,10 @@ Utilitário leve, portátil e nativo para Windows desenvolvido por **Emerson Tel
 
 <p align="center">
   <img src="MOUSE.png" alt="Interface principal do A4Tech G10-810FL Remapper" width="85%">
+</p>
+
+<p align="center">
+  <img src="SOBRE.png" alt="Aba Sobre / Dicas com links rápidos do A4Tech G10-810FL Remapper" width="85%">
 </p>
 
 ---
@@ -67,6 +72,11 @@ O **A4Tech G10-810FL Remapper** é um único executável nativo em C# (.NET Fram
 - **📊 Medidor de Polling Rate (Hz) & Log em Tempo Real:**
   - Medidor integrado da taxa de relatório real em Hz via `WM_INPUT` (`MI_01`).
   - Janela de log acoplável com filtros independentes para **heartbeat / scroll raw** e **movimento do mouse (`MI_01`)**.
+- **🌐 Suporte Nativo a 10 Idiomas (em ordem alfabética):**
+  - Seletor compacto no canto superior direito (`PT-BR ▾`) que troca toda a interface, abas, ações, bandeja, medidor de Hz, log e aba *Sobre / Dicas* instantaneamente (salvo em `LANGUAGE=` no `config.ini`), com detecção automática do idioma do Windows na primeira execução:
+    - **Deutsch** (`de-DE`) · **English** (`en-US`) · **Español** (`es-ES`) · **Français** (`fr-FR`) · **Italiano** (`it-IT`) · **Português (BR)** (`pt-BR`) · **Русский** (`ru-RU`) · **日本語** (`ja-JP`) · **한국어** (`ko-KR`) · **简体中文** (`zh-CN`)
+- **🔗 Links Rápidos na aba *Sobre / Dicas*:**
+  - Botões no estilo do NocturneDock para **GitHub**, **YouTube**, **Discord** e **Ko-fi**.
 - **🎨 Interface Escura Arredondada e Portátil:** funciona no Windows 10 e 11 com cantos arredondados reais, detecção automática de status **Ativo / Em repouso (4 s)** e salvamento instantâneo em `config.ini`.
 
 ---
@@ -102,6 +112,7 @@ A4Tech-G10-810FL-Remapper/
 ├── app.ico                # Ícone embutido no executável e bandeja
 ├── build.bat              # Script de compilação nativa via csc.exe
 ├── MOUSE.png              # Captura da interface principal (Botões do Mouse)
+├── SOBRE.png              # Captura da aba Sobre / Dicas e links rápidos
 ├── README.md              # Apresentação do projeto em Português
 ├── README.en.md           # Apresentação do projeto em Inglês
 ├── MANUAL.md              # Mini manual de uso (PT-BR)

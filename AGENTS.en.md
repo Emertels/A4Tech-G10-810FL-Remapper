@@ -51,9 +51,10 @@ Complete technical reference for **A4Tech G10-810FL Remapper** to help AI agents
 | Class | Responsibility |
 | --- | --- |
 | `Program` | Version (`1.0.0`), single-instance `Mutex`, `--silent`/`--minimized` autostart flag, and `EventWaitHandle` (`ShowEventName`) to reopen settings. |
-| `ButtonConfig` | UTF-8 `config.ini` persistence (`BTN_*`, `SCROLL_UP/DOWN`, `SPEED_STEP`, `SPEED_CYCLE`, `SCROLL_LINES`, `HIDE_TRAY`, `NOTIFICATIONS`, `DPI_OSD`, `CLOSE_TO_TRAY`). |
-| `ActionCatalog` / `ActionPreset` | Dropdown preset catalog (`DEFAULT`, paired clicks, media keys, speed presets, shortcuts, `F1–F12`). |
-| `RemapperContext` | Manages `NotifyIcon`, dark context menu (`DarkColorTable`), presence (`500 ms` / `4 s`), `SettingsForm`, `LogForm`, `PollingRateForm`, `SpeedOsdForm`, and `HiddenInputForm`. |
+| `ButtonConfig` | UTF-8 `config.ini` persistence (`BTN_*`, `SCROLL_UP/DOWN`, `SPEED_STEP`, `SPEED_CYCLE`, `SCROLL_LINES`, `HIDE_TRAY`, `NOTIFICATIONS`, `DPI_OSD`, `CLOSE_TO_TRAY`, `LANGUAGE`). |
+| `I18n` / `LanguageOption` | Native **10-language** localization engine (alphabetical order: `de-DE`, `en-US`, `es-ES`, `fr-FR`, `it-IT`, `pt-BR`, `ru-RU`, `ja-JP`, `ko-KR`, `zh-CN`) with automatic Windows locale detection and live UI switching. |
+| `ActionCatalog` / `ActionPreset` | Dropdown preset catalog (`DEFAULT`, paired clicks, media keys, speed presets, shortcuts, `F1–F12`), dynamically translated via `I18n`. |
+| `RemapperContext` | Manages `NotifyIcon`, dark context menu (`DarkColorTable`), presence (`500 ms` / `4 s`), `RefreshAllUiLanguages()`, `SettingsForm`, `LogForm`, `PollingRateForm`, `SpeedOsdForm`, and `HiddenInputForm`. |
 | `HiddenInputForm` | Hidden window receiving **Raw Input** (`RIDEV_INPUTSINK`) on `0xFFA0:0x00A5` and `MI_01`, dynamic `WM_INPUT` handle rediscovery, global `WH_KEYBOARD_LL` / `WH_MOUSE_LL` hooks, polling rate sampling (`_hzWindow`, 60 samples), and auto-repeat (`420 ms` / `130 ms`). |
 | `ActionExecutor` | Executes actions via `keybd_event` (with `GetScanCode`, `KEYEVENTF_EXTENDEDKEY` for media `0xAD`–`0xB3`, and `SendModifiersOnly`), `mouse_event`, and `SystemParametersInfo`. |
 | `KeyRecorderFilter` | `IMessageFilter` (`WM_KEYDOWN`, `WM_SYSKEYDOWN`, `WM_KEYUP`) capturing arbitrary combos (`CTRL/SHIFT/ALT/WIN`, `F1–F24`, `PrintScreen`, `Pause`, ABNT2, `VK_XX`). |
@@ -61,9 +62,9 @@ Complete technical reference for **A4Tech G10-810FL Remapper** to help AI agents
 | `CursorSchemeHelper` | Reads **`HKCU\Control Panel\Cursors\Schemes`** and `HKLM\...\Cursors\Schemes`, applying via `SPI_SETCURSORS`. |
 | `AutoStartHelper` | Manages `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\A4TechG10Remapper` with `--silent`. |
 | `DwmThemeHelper` / `DarkColorTable` | Dark palette (`#14181F` / `#191F29` / `#2AB2C2`), Win10/11 rounded corners (`CreateRoundRectRgn` + DWM), `StyleAccentButton`, `DarkSelectControl`, `DarkNumericStepper`, and `TealSlider`. |
-| `SettingsForm` | Borderless 3-tab UI (*Botões do Mouse*, *Mouse / Windows*, *Sobre / Dicas*), cyan (hardware default) vs. orange (custom) highlights, and live auto-save. |
-| `PollingRateForm` | Live USB polling rate monitor (`Hz`). |
-| `LogForm` | Dockable log panel (`690x610`) with *Mostrar heartbeat / scroll raw* and *Mostrar movimento* filters. |
+| `SettingsForm` | Borderless 3-tab UI (*Botões do Mouse*, *Mouse / Windows*, *Sobre / Dicas*), compact top-right language picker (`LanguagePickerButton` / `LanguagePopup`), NocturneDock-style *About / Tips* links (`AboutLinkButton`), cyan vs. orange highlights, and live auto-save. |
+| `PollingRateForm` | Live USB polling rate monitor (`Hz`), localized via `ApplyLanguage()`. |
+| `LogForm` | Dockable log panel (`690x610`) with *Mostrar heartbeat / scroll raw* and *Mostrar movimento* filters, localized via `ApplyLanguage()`. |
 | `SpeedOsdForm` | Floating, silent, click-through mini-OSD. |
 | `NativeMethods` | P/Invoke declarations (`user32.dll`, `kernel32.dll`, `dwmapi.dll`, `gdi32.dll`) and x64 structs. |
 

@@ -28,8 +28,10 @@
 - **Esquema de Ponteiros**: escolha qualquer tema instalado (`HKLM` ou personalizado em `HKCU`) para aplicar imediatamente.
 - **Medidor Polling Rate (Hz)**: abre a janela de medição em tempo real da taxa de relatório do mouse (`MI_01`).
 
-## 4. Aba `Sobre / Dicas`
+## 4. Aba `Sobre / Dicas` e Idiomas
 - Traz referências rápidas de **DPI por resolução de monitor**, **Polling Rate (125 / 250 / 500 Hz)**, dicas de **bateria e sinal RF**, **Scroll 4-Way** (`Shift + scroll`) e resumo de atalhos do app.
+- No final da aba, há botões de acesso rápido para **GitHub**, **YouTube**, **Discord** e **Ko-fi** (no estilo do NocturneDock).
+- No canto superior direito (ao lado das abas), clique no seletor de idioma (ex.: **`PT-BR ▾`**) para alternar instantaneamente entre os **10 idiomas** suportados (salvo em `LANGUAGE=` no `config.ini`): **Deutsch**, **English**, **Español**, **Français**, **Italiano**, **Português (BR)**, **Русский**, **日本語**, **한국어** e **简体中文**.
 
 ## 5. Log em tempo real
 - Clique em **Log em tempo real** para acoplar o painel ao lado das configurações.

@@ -51,9 +51,10 @@ Input Reports de **9 bytes**, sem handshake prévio:
 | Classe | Responsabilidade |
 | --- | --- |
 | `Program` | Versão (`1.0.0`), instância única via `Mutex`, argumento `--silent`/`--minimized` para inicialização oculta e `EventWaitHandle` (`ShowEventName`) para reabrir configurações. |
-| `ButtonConfig` | Persistência UTF-8 de `config.ini` (`BTN_*`, `SCROLL_UP/DOWN`, `SPEED_STEP`, `SPEED_CYCLE`, `SCROLL_LINES`, `HIDE_TRAY`, `NOTIFICATIONS`, `DPI_OSD`, `CLOSE_TO_TRAY`). |
-| `ActionCatalog` / `ActionPreset` | Catálogo de presets (`DEFAULT`, cliques pareados, mídia, velocidade, atalhos, `F1–F12`). |
-| `RemapperContext` | Gerencia `NotifyIcon`, menu escuro (`DarkColorTable`), presença (`500 ms` / `4 s`), `SettingsForm`, `LogForm`, `PollingRateForm`, `SpeedOsdForm` e `HiddenInputForm`. |
+| `ButtonConfig` | Persistência UTF-8 de `config.ini` (`BTN_*`, `SCROLL_UP/DOWN`, `SPEED_STEP`, `SPEED_CYCLE`, `SCROLL_LINES`, `HIDE_TRAY`, `NOTIFICATIONS`, `DPI_OSD`, `CLOSE_TO_TRAY`, `LANGUAGE`). |
+| `I18n` / `LanguageOption` | Sistema de localização nativo em **10 idiomas** (em ordem alfabética: `de-DE`, `en-US`, `es-ES`, `fr-FR`, `it-IT`, `pt-BR`, `ru-RU`, `ja-JP`, `ko-KR`, `zh-CN`), com detecção automática de cultura do Windows e atualização ao vivo. |
+| `ActionCatalog` / `ActionPreset` | Catálogo de presets (`DEFAULT`, cliques pareados, mídia, velocidade, atalhos, `F1–F12`) traduzidos via `I18n`. |
+| `RemapperContext` | Gerencia `NotifyIcon`, menu escuro (`DarkColorTable`), presença (`500 ms` / `4 s`), `RefreshAllUiLanguages()`, `SettingsForm`, `LogForm`, `PollingRateForm`, `SpeedOsdForm` e `HiddenInputForm`. |
 | `HiddenInputForm` | Janela oculta com **Raw Input** (`RIDEV_INPUTSINK`) em `0xFFA0:0x00A5` e `MI_01`, descoberta dinâmica de handles em `WM_INPUT`, hooks `WH_KEYBOARD_LL` / `WH_MOUSE_LL`, cálculo de Polling Rate (`_hzWindow`, 60 amostras) e auto-repetição (`420 ms` / `130 ms`). |
 | `ActionExecutor` | Dispara ações via `keybd_event` (incluindo `GetScanCode` e `KEYEVENTF_EXTENDEDKEY` para mídia `0xAD`–`0xB3` + `SendModifiersOnly`), `mouse_event` e `SystemParametersInfo`. |
 | `KeyRecorderFilter` | `IMessageFilter` (`WM_KEYDOWN`, `WM_SYSKEYDOWN`, `WM_KEYUP`) para captura fiel de combinações (`CTRL/SHIFT/ALT/WIN`, `F1–F24`, `PrintScreen`, `Pause`, ABNT2, `VK_XX`). |
@@ -61,9 +62,9 @@ Input Reports de **9 bytes**, sem handshake prévio:
 | `CursorSchemeHelper` | Lê esquemas de **`HKCU\Control Panel\Cursors\Schemes`** e `HKLM\...\Cursors\Schemes`, aplicando via `SPI_SETCURSORS`. |
 | `AutoStartHelper` | Gerencia `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\A4TechG10Remapper` com `--silent`. |
 | `DwmThemeHelper` / `DarkColorTable` | Paleta escura (`#14181F` / `#191F29` / `#2AB2C2`), cantos arredondados reais no Windows 10/11 (`CreateRoundRectRgn` + DWM) e helpers `StyleAccentButton` / `DarkSelectControl` / `DarkNumericStepper` / `TealSlider`. |
-| `SettingsForm` | UI sem borda com 3 abas (*Botões do Mouse*, *Mouse / Windows*, *Sobre / Dicas*), realce ciano (padrão do botão) vs. laranja (personalizado) e salvamento automático. |
-| `PollingRateForm` | Monitor ao vivo da taxa de relatório em Hz. |
-| `LogForm` | Painel de log acoplável (`690x610`) com filtros *Mostrar heartbeat / scroll raw* e *Mostrar movimento*. |
+| `SettingsForm` | UI sem borda com 3 abas (*Botões do Mouse*, *Mouse / Windows*, *Sobre / Dicas*), seletor compacto de idiomas (`LanguagePickerButton` / `LanguagePopup`), links em *Sobre / Dicas* (`AboutLinkButton` no estilo NocturneDock), realce ciano vs. laranja e salvamento automático. |
+| `PollingRateForm` | Monitor ao vivo da taxa de relatório em Hz (localizado via `ApplyLanguage()`). |
+| `LogForm` | Painel de log acoplável (`690x610`) com filtros *Mostrar heartbeat / scroll raw* e *Mostrar movimento* (localizado via `ApplyLanguage()`). |
 | `SpeedOsdForm` | Mini-OSD flutuante, silencioso e click-through. |
 | `NativeMethods` | Declarações P/Invoke (`user32.dll`, `kernel32.dll`, `dwmapi.dll`, `gdi32.dll`) e structs x64. |
 

@@ -28,8 +28,10 @@
 - **Cursor Schemes**: switch between built-in (`HKLM`) and user-installed (`HKCU`) cursor themes live.
 - **Polling Rate Meter (Hz)**: opens the live USB polling rate monitor (`MI_01`).
 
-## 4. `Sobre / Dicas` Tab
+## 4. `About / Tips` Tab & Languages
 - Built-in quick reference for **DPI vs. monitor resolution**, **Polling Rate (125 / 250 / 500 Hz)**, **battery & RF signal tips**, **4-Way Scroll** (`Shift + wheel`), and program shortcut reminders.
+- At the bottom of the tab, NocturneDock-style buttons link to **GitHub**, **YouTube**, **Discord**, and **Ko-fi**.
+- Use the top-right language picker (e.g. **`PT-BR ▾`**) to switch the entire interface live across **10 languages** (saved as `LANGUAGE=` in `config.ini`): **Deutsch**, **English**, **Español**, **Français**, **Italiano**, **Português (BR)**, **Русский**, **日本語**, **한국어**, and **简体中文**.
 
 ## 5. Real-Time Log
 - Click **Log em tempo real** to open the companion log panel beside Settings.

@@ -54,8 +54,9 @@ namespace A4TechG10Remapper
                     }
                     catch
                     {
+                        I18n.CurrentCode = I18n.DetectSystemLanguage();
                         MessageBox.Show(
-                            "O A4Tech G10-810FL Remapper já está rodando em segundo plano.",
+                            I18n.T("already_running"),
                             "A4Tech G10-810FL",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Information);
@@ -90,6 +91,7 @@ namespace A4TechG10Remapper
         public bool ShowNotifications = true;
         public bool ShowDpiOsd = true;
         public bool CloseToTray = true;
+        public string Language = "";
 
         public string GetAction(byte mask)
         {
@@ -163,6 +165,7 @@ namespace A4TechG10Remapper
         public static ButtonConfig Load(string path)
         {
             var cfg = new ButtonConfig();
+            cfg.Language = I18n.DetectSystemLanguage();
             if (!File.Exists(path))
             {
                 cfg.Save(path);
@@ -233,8 +236,13 @@ namespace A4TechG10Remapper
                     case "CLOSE_TO_TRAY":
                         cfg.CloseToTray = (val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase) || val.Equals("sim", StringComparison.OrdinalIgnoreCase));
                         break;
+                    case "LANGUAGE":
+                        cfg.Language = I18n.NormalizeCode(val);
+                        break;
                 }
             }
+            if (string.IsNullOrWhiteSpace(cfg.Language))
+                cfg.Language = I18n.DetectSystemLanguage();
             return cfg;
         }
 
@@ -318,6 +326,7 @@ namespace A4TechG10Remapper
             sb.AppendLine("#   NOTIFICATIONS -> true = notificações gerais do Windows | false = silencioso");
             sb.AppendLine("#   DPI_OSD       -> true = exibe aviso flutuante de DPI ao ciclar | false = oculto");
             sb.AppendLine("#   CLOSE_TO_TRAY -> true = botão fechar minimiza p/ bandeja | false = encerra");
+            sb.AppendLine("#   LANGUAGE      -> Código do idioma (pt-BR, en-US, es-ES, fr-FR, de-DE, it-IT, ja-JP, ko-KR, zh-CN, ru-RU)");
             sb.AppendLine("[MouseSpeed]");
             sb.AppendLine("SPEED_STEP=" + SpeedStep);
             sb.AppendLine("SPEED_CYCLE=" + SpeedCycleValues);
@@ -326,6 +335,7 @@ namespace A4TechG10Remapper
             sb.AppendLine("NOTIFICATIONS=" + (ShowNotifications ? "true" : "false"));
             sb.AppendLine("DPI_OSD=" + (ShowDpiOsd ? "true" : "false"));
             sb.AppendLine("CLOSE_TO_TRAY=" + (CloseToTray ? "true" : "false"));
+            sb.AppendLine("LANGUAGE=" + I18n.NormalizeCode(Language));
             File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
         }
     }
@@ -334,8 +344,18 @@ namespace A4TechG10Remapper
     {
         public string Code;
         public string Label;
+        public string OverrideKey;
+        public bool IsCustom;
         public ActionPreset(string code, string label) { Code = code; Label = label; }
-        public override string ToString() { return Label; }
+        public ActionPreset(string code, string overrideKey, bool isCustom) { Code = code; OverrideKey = overrideKey; IsCustom = isCustom; }
+        public override string ToString()
+        {
+            if (!string.IsNullOrEmpty(OverrideKey))
+                return I18n.T(OverrideKey);
+            if (IsCustom)
+                return I18n.T("custom_prefix") + Code;
+            return ActionCatalog.GetDisplayName(Code);
+        }
     }
 
     internal static class ActionCatalog
@@ -391,12 +411,716 @@ namespace A4TechG10Remapper
             new ActionPreset("F12", "Tecla: F12 (DevTools)")
         };
 
+        public static bool IsBuiltIn(string code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return false;
+            foreach (var p in Presets)
+                if (p.Code.Equals(code, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+
         public static string GetDisplayName(string code)
         {
             foreach (var p in Presets)
                 if (p.Code.Equals(code, StringComparison.OrdinalIgnoreCase))
-                    return p.Label;
-            return "Personalizado: " + code;
+                    return I18n.GetActionLabel(p.Code, p.Label);
+            return I18n.T("custom_prefix") + code;
+        }
+    }
+
+    internal class LanguageOption
+    {
+        public string Code;
+        public string ShortCode;
+        public string Name;
+        public LanguageOption(string code, string shortCode, string name) { Code = code; ShortCode = shortCode; Name = name; }
+        public override string ToString() { return Name; }
+    }
+
+    internal static class I18n
+    {
+        public static readonly LanguageOption[] Supported = new[]
+        {
+            new LanguageOption("de-DE", "DE", "Deutsch"),
+            new LanguageOption("en-US", "EN", "English"),
+            new LanguageOption("es-ES", "ES", "Español"),
+            new LanguageOption("fr-FR", "FR", "Français"),
+            new LanguageOption("it-IT", "IT", "Italiano"),
+            new LanguageOption("pt-BR", "PT-BR", "Português (BR)"),
+            new LanguageOption("ru-RU", "RU", "Русский"),
+            new LanguageOption("ja-JP", "JA", "日本語"),
+            new LanguageOption("ko-KR", "KO", "한국어"),
+            new LanguageOption("zh-CN", "ZH", "简体中文")
+        };
+
+        private static readonly string[] Codes = { "pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "ja-JP", "ko-KR", "zh-CN", "ru-RU" };
+        private static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        public static string CurrentCode = "pt-BR";
+
+        static I18n()
+        {
+            // General & Tray
+            Add("already_running",
+                "O A4Tech G10-810FL Remapper já está rodando em segundo plano.",
+                "A4Tech G10-810FL Remapper is already running in the background.",
+                "A4Tech G10-810FL Remapper ya se está ejecutando en segundo plano.",
+                "A4Tech G10-810FL Remapper est déjà en cours d'exécution en arrière-plan.",
+                "A4Tech G10-810FL Remapper läuft bereits im Hintergrund.",
+                "A4Tech G10-810FL Remapper è già in esecuzione in background.",
+                "A4Tech G10-810FL Remapper は既にバックグラウンドで実行中です。",
+                "A4Tech G10-810FL Remapper가 이미 백그라운드에서 실행 중입니다.",
+                "A4Tech G10-810FL Remapper 已在后台运行。",
+                "A4Tech G10-810FL Remapper уже запущен в фоновом режиме.");
+
+            Add("tray_waiting",
+                "A4Tech G10-810FL (Aguardando sinal)",
+                "A4Tech G10-810FL (Waiting for signal)",
+                "A4Tech G10-810FL (Esperando señal)",
+                "A4Tech G10-810FL (En attente de signal)",
+                "A4Tech G10-810FL (Warte auf Signal)",
+                "A4Tech G10-810FL (In attesa di segnale)",
+                "A4Tech G10-810FL (信号待機中)",
+                "A4Tech G10-810FL (신호 대기 중)",
+                "A4Tech G10-810FL (等待信号)",
+                "A4Tech G10-810FL (Ожидание сигнала)");
+
+            Add("tray_cfg_buttons",
+                "Configurar Botões...", "Configure Buttons...", "Configurar Botones...", "Configurer les boutons...",
+                "Tasten konfigurieren...", "Configura Pulsanti...", "ボタン設定...", "버튼 설정...", "配置按键...", "Настройка кнопок...");
+
+            Add("tray_open_log",
+                "Ver Log em tempo real...", "View Real-Time Log...", "Ver Registro en Tiempo Real...", "Voir le journal en temps réel...",
+                "Echtzeit-Protokoll anzeigen...", "Visualizza Log in tempo reale...", "リアルタイムログを表示...", "실시간 로그 보기...", "查看实时日志...", "Журнал в реальном времени...");
+
+            Add("tray_polling",
+                "Medidor de Polling Rate (Hz)...", "Polling Rate Meter (Hz)...", "Medidor de Tasa de Sondeo (Hz)...", "Mesureur de Polling Rate (Hz)...",
+                "Polling-Rate-Messer (Hz)...", "Misuratore Polling Rate (Hz)...", "ポーリングレート計測 (Hz)...", "폴링 레이트 측정기 (Hz)...", "轮询率测试 (Hz)...", "Измеритель частоты опроса (Hz)...");
+
+            Add("tray_reload",
+                "Recarregar config.ini", "Reload config.ini", "Recargar config.ini", "Recharger config.ini",
+                "config.ini neu laden", "Ricarica config.ini", "config.ini を再読み込み", "config.ini 다시 불러오기", "重新加载 config.ini", "Перезагрузить config.ini");
+
+            Add("tray_open_dir",
+                "Abrir pasta do programa", "Open Program Folder", "Abrir carpeta del programa", "Ouvrir le dossier du programme",
+                "Programmordner öffnen", "Apri cartella del programma", "プログラムフォルダを開く", "프로그램 폴더 열기", "打开程序文件夹", "Открыть папку программы");
+
+            Add("tray_pause",
+                "Pausar remapeamento", "Pause Remapping", "Pausar reasignación", "Mettre le remappage en pause",
+                "Neubelegung pausieren", "Metti in pausa rimappatura", "リマップを一時停止", "리매핑 일시 중지", "暂停按键映射", "Приостановить переназначение");
+
+            Add("tray_resume",
+                "Retomar remapeamento", "Resume Remapping", "Reanudar reasignación", "Reprendre le remappage",
+                "Neubelegung fortsetzen", "Riprendi rimappatura", "リマップを再開", "리매핑 재개", "恢复按键映射", "Возобновить переназначение");
+
+            Add("tray_dpi_osd",
+                "Mostrar aviso de DPI/Vel", "Show DPI/Speed OSD", "Mostrar aviso de DPI/Vel", "Afficher l'OSD DPI/Vitesse",
+                "DPI/Tempo-OSD anzeigen", "Mostra avviso DPI/Velocità", "DPI/速度 OSD を表示", "DPI/속도 OSD 표시", "显示 DPI/速度浮窗", "Показывать экранный индикатор DPI");
+
+            Add("tray_autostart",
+                "Iniciar com o Windows", "Start with Windows", "Iniciar con Windows", "Démarrer avec Windows",
+                "Mit Windows starten", "Avvia con Windows", "Windows 起動時に実行", "Windows 시작 시 자동 실행", "随 Windows 启动", "Запускать вместе с Windows");
+
+            Add("tray_hide",
+                "Ocultar ícone da bandeja", "Hide Tray Icon", "Ocultar icono de la bandeja", "Masquer l'icône de la barre",
+                "Taskleistensymbol ausblenden", "Nascondi icona nell'area di notifica", "トレイアイコンを隠す", "트레이 아이콘 숨기기", "隐藏托盘图标", "Скрыть значок в трее");
+
+            Add("tray_exit",
+                "Sair", "Exit", "Salir", "Quitter", "Beenden", "Esci", "終了", "종료", "退出", "Выход");
+
+            Add("notify_connected",
+                "A4Tech G10-810FL conectado! Clique duas vezes no ícone para configurar os botões.",
+                "A4Tech G10-810FL connected! Double-click the tray icon to configure buttons.",
+                "¡A4Tech G10-810FL conectado! Haz doble clic en el icono para configurar botones.",
+                "A4Tech G10-810FL connecté ! Double-cliquez sur l'icône pour configurer les boutons.",
+                "A4Tech G10-810FL verbunden! Doppelklicken Sie auf das Symbol zum Konfigurieren.",
+                "A4Tech G10-810FL connesso! Fai doppio clic sull'icona per configurare i pulsanti.",
+                "A4Tech G10-810FL 接続完了！トレイアイコンをダブルクリックして設定できます。",
+                "A4Tech G10-810FL 연결됨! 아이콘을 두 번 클릭하여 버튼을 설정하세요.",
+                "A4Tech G10-810FL 已连接！双击托盘图标可配置按键。",
+                "A4Tech G10-810FL подключен! Дважды щелкните значок для настройки кнопок.");
+
+            Add("notify_not_found",
+                "Receptor A4Tech G10-810FL não encontrado. Conecte o USB e reinicie o programa.",
+                "A4Tech G10-810FL receiver not found. Plug in the USB receiver and restart.",
+                "Receptor A4Tech G10-810FL no encontrado. Conecta el USB y reinicia el programa.",
+                "Récepteur A4Tech G10-810FL introuvable. Branchez l'USB et redémarrez.",
+                "A4Tech G10-810FL-Empfänger nicht gefunden. USB einstecken und neu starten.",
+                "Ricevitore A4Tech G10-810FL non trovato. Collega l'USB e riavvia.",
+                "A4Tech G10-810FL レシーバーが見つかりません。USBを接続して再起動してください。",
+                "A4Tech G10-810FL 수신기를 찾을 수 없습니다. USB를 연결하고 다시 시작하세요.",
+                "未找到 A4Tech G10-810FL 接收器。请插好 USB 后重启程序。",
+                "Приемник A4Tech G10-810FL не найден. Подключите USB и перезапустите программу.");
+
+            Add("notify_saved",
+                "Configuração salva e aplicada!", "Settings saved and applied!", "¡Configuración guardada y aplicada!",
+                "Configuration enregistrée et appliquée !", "Einstellungen gespeichert und angewendet!",
+                "Configurazione salvata e applicata!", "設定を保存して適用しました！", "설정이 저장되고 적용되었습니다!",
+                "配置已保存并生效！", "Настройки сохранены и применены!");
+
+            Add("notify_reloaded",
+                "config.ini recarregado.", "config.ini reloaded.", "config.ini recargado.", "config.ini rechargé.",
+                "config.ini neu geladen.", "config.ini ricaricato.", "config.ini を再読み込みしました。", "config.ini를 다시 불러왔습니다.",
+                "已重新加载 config.ini。", "config.ini перезагружен.");
+
+            Add("status_disconnected",
+                "A4Tech G10-810FL (Receptor desconectado)", "A4Tech G10-810FL (Receiver disconnected)",
+                "A4Tech G10-810FL (Receptor desconectado)", "A4Tech G10-810FL (Récepteur déconnecté)",
+                "A4Tech G10-810FL (Empfänger getrennt)", "A4Tech G10-810FL (Ricevitore disconnesso)",
+                "A4Tech G10-810FL (レシーバー未接続)", "A4Tech G10-810FL (수신기 연결 해제됨)",
+                "A4Tech G10-810FL (接收器已断开)", "A4Tech G10-810FL (Приемник отключен)");
+
+            Add("tray_disconnected",
+                "A4Tech G10-810FL (Desconectado)", "A4Tech G10-810FL (Disconnected)",
+                "A4Tech G10-810FL (Desconectado)", "A4Tech G10-810FL (Déconnecté)",
+                "A4Tech G10-810FL (Getrennt)", "A4Tech G10-810FL (Disconnesso)",
+                "A4Tech G10-810FL (未接続)", "A4Tech G10-810FL (연결 끊김)",
+                "A4Tech G10-810FL (已断开)", "A4Tech G10-810FL (Отключен)");
+
+            Add("status_paused",
+                "A4Tech G10-810FL (Pausado)", "A4Tech G10-810FL (Paused)", "A4Tech G10-810FL (Pausado)",
+                "A4Tech G10-810FL (En pause)", "A4Tech G10-810FL (Pausiert)", "A4Tech G10-810FL (In pausa)",
+                "A4Tech G10-810FL (一時停止中)", "A4Tech G10-810FL (일시 중지됨)", "A4Tech G10-810FL (已暂停)", "A4Tech G10-810FL (На паузе)");
+
+            Add("status_active",
+                "A4Tech G10-810FL Ativo", "A4Tech G10-810FL Active", "A4Tech G10-810FL Activo",
+                "A4Tech G10-810FL Actif", "A4Tech G10-810FL Aktiv", "A4Tech G10-810FL Attivo",
+                "A4Tech G10-810FL アクティブ", "A4Tech G10-810FL 활성", "A4Tech G10-810FL 活跃", "A4Tech G10-810FL Активен");
+
+            Add("status_idle",
+                "A4Tech G10-810FL (Em repouso / Desligado)", "A4Tech G10-810FL (Idle / Off)",
+                "A4Tech G10-810FL (En reposo / Apagado)", "A4Tech G10-810FL (Inactif / Éteint)",
+                "A4Tech G10-810FL (Ruhezustand / Aus)", "A4Tech G10-810FL (Inattivo / Spento)",
+                "A4Tech G10-810FL (待機 / 電源オフ)", "A4Tech G10-810FL (대기 / 꺼짐)", "A4Tech G10-810FL (休眠 / 已关闭)", "A4Tech G10-810FL (Ожидание / Выкл)");
+
+            Add("tray_idle",
+                "A4Tech G10-810FL (Em repouso)", "A4Tech G10-810FL (Idle)", "A4Tech G10-810FL (En reposo)",
+                "A4Tech G10-810FL (Inactif)", "A4Tech G10-810FL (Inaktiv)", "A4Tech G10-810FL (Inattivo)",
+                "A4Tech G10-810FL (待機中)", "A4Tech G10-810FL (대기 중)", "A4Tech G10-810FL (休眠)", "A4Tech G10-810FL (Ожидание)");
+
+            // Tabs & SettingsForm Footer
+            Add("tab_buttons", "Botões do Mouse", "Mouse Buttons", "Botones del Ratón", "Boutons de la souris",
+                "Maustasten", "Pulsanti del Mouse", "マウスボタン", "마우스 버튼", "鼠标按键", "Кнопки мыши");
+
+            Add("tab_win", "Mouse / Windows", "Mouse / Windows", "Ratón / Windows", "Souris / Windows",
+                "Maus / Windows", "Mouse / Windows", "マウス / Windows", "마우스 / Windows", "鼠标 / Windows", "Мышь / Windows");
+
+            Add("tab_about", "Sobre / Dicas", "About / Tips", "Acerca de / Consejos", "À propos / Astuces",
+                "Über / Tipps", "Info / Consigli", "概要 / ヒント", "정보 / 팁", "关于 / 技巧", "О программе / Советы");
+
+            Add("status_auto",
+                "As alterações são aplicadas automaticamente", "Changes are applied automatically",
+                "Los cambios se aplican automáticamente", "Les modifications sont appliquées automatiquement",
+                "Änderungen werden automatisch übernommen", "Le modifiche vengono applicate automaticamente",
+                "変更は自動的に適用されます", "변경 사항이 자동으로 적용됩니다", "更改会自动生效", "Изменения применяются автоматически");
+
+            Add("status_saved_at",
+                "Salvo automaticamente ({0})", "Auto-saved ({0})", "Guardado automáticamente ({0})",
+                "Enregistré auto ({0})", "Automatisch gespeichert ({0})", "Salvato automaticamente ({0})",
+                "自動保存 ({0})", "자동 저장됨 ({0})", "自动保存 ({0})", "Автосохранено ({0})");
+
+            Add("status_cursor_changed",
+                "Cursor alterado: {0}", "Cursor changed: {0}", "Cursor cambiado: {0}",
+                "Curseur modifié : {0}", "Cursor geändert: {0}", "Cursore modificato: {0}",
+                "カーソル変更: {0}", "커서 변경됨: {0}", "指针方案已更改: {0}", "Курсор изменен: {0}");
+
+            Add("btn_exit", "Encerrar", "Exit", "Cerrar", "Quitter", "Beenden", "Chiudi", "終了", "종료", "退出", "Выход");
+            Add("btn_log", "Log em tempo real", "Real-Time Log", "Registro en Vivo", "Journal en Direct",
+                "Echtzeit-Log", "Log Live", "リアルタイムログ", "실시간 로그", "实时日志", "Лог реального времени");
+
+            // Tab 1: Mouse Buttons
+            Add("grp_custom",
+                "Combinação de teclas personalizada", "Custom Key Combination", "Combinación de teclas personalizada",
+                "Combinaison de touches personnalisée", "Benutzerdefinierte Tastenkombination", "Combinazione di tasti personalizzata",
+                "カスタムキーの組み合わせ", "사용자 지정 키 조합", "自定义组合键", "Собственная комбинация клавиш");
+
+            Add("btn_clear", "Limpar", "Clear", "Limpiar", "Effacer", "Leeren", "Pulisci", "クリア", "지우기", "清除", "Очистить");
+            Add("btn_apply", "Aplicar", "Apply", "Aplicar", "Appliquer", "Anwenden", "Applica", "適用", "적용", "应用", "Применить");
+            Add("code_prefix", "Código: {0}", "Code: {0}", "Código: {0}", "Code : {0}", "Code: {0}", "Codice: {0}", "コード: {0}", "코드: {0}", "键码: {0}", "Код: {0}");
+            Add("rec_prompt",
+                "Clique aqui e pressione...", "Click here and press...", "Haz clic aquí y pulsa...",
+                "Cliquez ici et appuyez...", "Hier klicken und drücken...", "Clicca qui e premi...",
+                "ここをクリックしてキー入力...", "여기를 클릭하고 키를 누르세요...", "点击此处并按下按键...", "Нажмите здесь и введите клавишу...");
+            Add("rec_listening",
+                "Pressione a tecla/atalho...", "Press key or shortcut...", "Pulsa la tecla o atajo...",
+                "Appuyez sur une touche...", "Taste/Kürzel drücken...", "Premi tasto o scorciatoia...",
+                "キー／ショートカットを入力...", "키 또는 단축키 입력...", "请按下按键或组合键...", "Нажмите клавишу или сочетание...");
+
+            Add("lbl_choose_action",
+                "Escolha a ação de cada botão (use ↑/↓ para navegar e Enter ou clique para confirmar):",
+                "Choose the action for each button (use ↑/↓ to navigate and Enter or click to confirm):",
+                "Elige la acción de cada botón (usa ↑/↓ para navegar y Enter o clic para confirmar):",
+                "Choisissez l'action de chaque bouton (↑/↓ pour naviguer, Entrée ou clic pour valider) :",
+                "Aktion je Taste wählen (↑/↓ zur Navigation, Enter oder Klick zum Bestätigen):",
+                "Scegli l'azione di ogni pulsante (↑/↓ per navigare e Invio o clic per confermare):",
+                "各ボタンの動作を選択（↑/↓で移動、Enterまたはクリックで確定）:",
+                "각 버튼의 동작을 선택하세요 (↑/↓로 이동 후 Enter 또는 클릭):",
+                "选择每个按键的功能（使用 ↑/↓ 导航，按 Enter 或点击确认）：",
+                "Выберите действие для каждой кнопки (↑/↓ для выбора, Enter или клик для подтверждения):");
+
+            Add("btn_0x40", "Botão ao lado do scroll (0x40)", "Button next to scroll (0x40)", "Botón junto al scroll (0x40)", "Bouton près de la molette (0x40)",
+                "Taste neben Scrollrad (0x40)", "Tasto accanto allo scroll (0x40)", "スクロール横ボタン (0x40)", "스크롤 옆 버튼 (0x40)", "滚轮旁按键 (0x40)", "Кнопка рядом с колесом (0x40)");
+            Add("btn_0x80", "Botão abaixo do scroll (0x80)", "Button below scroll (0x80)", "Botón bajo el scroll (0x80)", "Bouton sous la molette (0x80)",
+                "Taste unter Scrollrad (0x80)", "Tasto sotto lo scroll (0x80)", "スクロール下ボタン (0x80)", "스크롤 아래 버튼 (0x80)", "滚轮下方按键 (0x80)", "Кнопка под колесом (0x80)");
+            Add("btn_0x08", "Botão lateral 1 (0x08)", "Side button 1 (0x08)", "Botón lateral 1 (0x08)", "Bouton latéral 1 (0x08)",
+                "Seitentaste 1 (0x08)", "Pulsante laterale 1 (0x08)", "サイドボタン 1 (0x08)", "측면 버튼 1 (0x08)", "侧键 1 (0x08)", "Боковая кнопка 1 (0x08)");
+            Add("btn_0x10", "Botão lateral 2 (0x10)", "Side button 2 (0x10)", "Botón lateral 2 (0x10)", "Bouton latéral 2 (0x10)",
+                "Seitentaste 2 (0x10)", "Pulsante laterale 2 (0x10)", "サイドボタン 2 (0x10)", "측면 버튼 2 (0x10)", "侧键 2 (0x10)", "Боковая кнопка 2 (0x10)");
+            Add("btn_0x04", "Clique do scroll (0x04)", "Scroll click (0x04)", "Clic del scroll (0x04)", "Clic molette (0x04)",
+                "Mittelklick (0x04)", "Clic rotella (0x04)", "スクロールクリック (0x04)", "스크롤 클릭 (0x04)", "滚轮中键 (0x04)", "Нажатие колеса (0x04)");
+            Add("btn_0x01", "Botão esquerdo (0x01)", "Left button (0x01)", "Botón izquierdo (0x01)", "Bouton gauche (0x01)",
+                "Linke Taste (0x01)", "Tasto sinistro (0x01)", "左ボタン (0x01)", "왼쪽 버튼 (0x01)", "左键 (0x01)", "Левая кнопка (0x01)");
+            Add("btn_0x02", "Botão direito (0x02)", "Right button (0x02)", "Botón derecho (0x02)", "Bouton droit (0x02)",
+                "Rechte Taste (0x02)", "Tasto destro (0x02)", "右ボタン (0x02)", "오른쪽 버튼 (0x02)", "右键 (0x02)", "Правая кнопка (0x02)");
+            Add("btn_sup", "Scroll para cima (+120)", "Scroll Up (+120)", "Scroll arriba (+120)", "Défilement haut (+120)",
+                "Nach oben scrollen (+120)", "Scorri su (+120)", "上スクロール (+120)", "위로 스크롤 (+120)", "向上滚动 (+120)", "Прокрутка вверх (+120)");
+            Add("btn_sdown", "Scroll para baixo (-120)", "Scroll Down (-120)", "Scroll abajo (-120)", "Défilement bas (-120)",
+                "Nach unten scrollen (-120)", "Scorri giù (-120)", "下スクロール (-120)", "아래로 스크롤 (-120)", "向下滚动 (-120)", "Прокрутка вниз (-120)");
+
+            Add("orig_0x40", "Duplo clique (padrão do mouse)", "Double click (mouse default)", "Doble clic (predet. del ratón)", "Double-clic (défaut souris)",
+                "Doppelklick (Mausstandard)", "Doppio clic (predefinito mouse)", "ダブルクリック (標準)", "더블 클릭 (마우스 기본값)", "双击 (鼠标默认)", "Двойной клик (по умолч.)");
+            Add("orig_0x80", "Alterar DPI (padrão do mouse)", "Change DPI (mouse default)", "Cambiar DPI (predet. del ratón)", "Changer DPI (défaut souris)",
+                "DPI ändern (Mausstandard)", "Cambia DPI (predefinito mouse)", "DPI 切替 (標準)", "DPI 변경 (마우스 기본값)", "切换 DPI (鼠标默认)", "Смена DPI (по умолч.)");
+            Add("orig_0x08", "Volume + (padrão do mouse)", "Volume + (mouse default)", "Volumen + (predet. del ratón)", "Volume + (défaut souris)",
+                "Lauter + (Mausstandard)", "Volume + (predefinito mouse)", "音量 + (標準)", "볼륨 + (마우스 기본값)", "音量 + (鼠标默认)", "Громкость + (по умолч.)");
+            Add("orig_0x10", "Volume - (padrão do mouse)", "Volume - (mouse default)", "Volumen - (predet. del ratón)", "Volume - (défaut souris)",
+                "Leiser - (Mausstandard)", "Volume - (predefinito mouse)", "音量 - (標準)", "볼륨 - (마우스 기본값)", "音量 - (鼠标默认)", "Громкость - (по умолч.)");
+            Add("orig_0x04", "Clique do scroll (padrão do mouse)", "Middle click (mouse default)", "Clic central (predet. del ratón)", "Clic molette (défaut souris)",
+                "Mittelklick (Mausstandard)", "Clic rotella (predefinito mouse)", "中クリック (標準)", "휠 클릭 (마우스 기본값)", "中键点击 (鼠标默认)", "Клик колеса (по умолч.)");
+            Add("orig_0x01", "Clique esquerdo (padrão do mouse)", "Left click (mouse default)", "Clic izquierdo (predet. del ratón)", "Clic gauche (défaut souris)",
+                "Linksklick (Mausstandard)", "Clic sinistro (predefinito mouse)", "左クリック (標準)", "왼쪽 클릭 (마우스 기본값)", "左键点击 (鼠标默认)", "Левый клик (по умолч.)");
+            Add("orig_0x02", "Clique direito (padrão do mouse)", "Right click (mouse default)", "Clic derecho (predet. del ratón)", "Clic droit (défaut souris)",
+                "Rechtsklick (Mausstandard)", "Clic destro (predefinito mouse)", "右クリック (標準)", "오른쪽 클릭 (마우스 기본값)", "右键点击 (鼠标默认)", "Правый клик (по умолч.)");
+            Add("orig_sup", "Rolar para cima (padrão do mouse)", "Scroll up (mouse default)", "Desplazar arriba (predet. ratón)", "Défiler vers le haut (défaut)",
+                "Hochscrollen (Mausstandard)", "Scorri su (predefinito mouse)", "上スクロール (標準)", "위로 스크롤 (마우스 기본값)", "向上滚动 (鼠标默认)", "Прокрутка вверх (по умолч.)");
+            Add("orig_sdown", "Rolar para baixo (padrão do mouse)", "Scroll down (mouse default)", "Desplazar abajo (predet. ratón)", "Défiler vers le bas (défaut)",
+                "Runterscrollen (Mausstandard)", "Scorri giù (predefinito mouse)", "下スクロール (標準)", "아래로 스크롤 (마우스 기본값)", "向下滚动 (鼠标默认)", "Прокрутка вниз (по умолч.)");
+
+            Add("tip_buttons",
+                "Dica: o botão 0x40 já bloqueia o site win2.cn/g10. Segurar VOL+/VOL- repete de forma suave. Cuidado ao alterar o Botão Esquerdo.",
+                "Tip: button 0x40 already blocks win2.cn/g10. Holding VOL+/VOL- repeats smoothly. Be careful when remapping the Left Button.",
+                "Consejo: el botón 0x40 ya bloquea win2.cn/g10. Mantener VOL+/VOL- repite suavemente. Ten cuidado al cambiar el botón izquierdo.",
+                "Astuce : le bouton 0x40 bloque déjà win2.cn/g10. Maintenir VOL+/VOL- répète en douceur. Prudence en modifiant le clic gauche.",
+                "Tipp: Taste 0x40 blockiert bereits win2.cn/g10. Gedrücktes VOL+/VOL- wiederholt sanft. Vorsicht bei der linken Maustaste.",
+                "Consiglio: il tasto 0x40 blocca già win2.cn/g10. Tenere premuto VOL+/VOL- ripete fluido. Attenzione a modificare il tasto sinistro.",
+                "ヒント: 0x40 は win2.cn/g10 を自動ブロックします。VOL+/VOL- 長押しで連続調整可。左ボタン変更時はご注意ください。",
+                "팁: 0x40 버튼은 win2.cn/g10을 자동 차단합니다. VOL+/VOL-를 길게 누르면 부드럽게 반복됩니다. 왼쪽 버튼 변경 시 주의하세요.",
+                "提示：0x40 按键会自动拦截 win2.cn/g10。长按音量加/减可平滑连发。修改左键请谨慎。",
+                "Совет: кнопка 0x40 блокирует win2.cn/g10. Удержание VOL+/VOL- работает плавно. Будьте осторожны с левой кнопкой.");
+
+            Add("custom_prefix", "Personalizado: ", "Custom: ", "Personalizado: ", "Personnalisé : ",
+                "Benutzerdefiniert: ", "Personalizzato: ", "カスタム: ", "사용자 지정: ", "自定义: ", "Свое: ");
+
+            // ActionCatalog Presets
+            Add("act_DEFAULT", "Padrão do mouse (sem alterar)", "Mouse default (unchanged)", "Predeterminado del ratón", "Par défaut (inchangé)",
+                "Mausstandard (unverändert)", "Predefinito mouse (invariato)", "マウス標準 (変更なし)", "마우스 기본값 (변경 안 함)", "鼠标默认 (不更改)", "По умолчанию (не менять)");
+            Add("act_VOL_UP", "Volume +", "Volume +", "Subir volumen +", "Volume +", "Lauter +", "Volume +", "音量 +", "볼륨 +", "音量 +", "Громкость +");
+            Add("act_VOL_DOWN", "Volume -", "Volume -", "Bajar volumen -", "Volume -", "Leiser -", "Volume -", "音量 -", "볼륨 -", "音量 -", "Громкость -");
+            Add("act_MUTE", "Volume Mudo / Desmutar", "Mute / Unmute", "Silenciar / Activar audio", "Muet / Rétablir",
+                "Stumm / Ton an", "Muto / Attiva audio", "ミュート切替", "음소거 / 해제", "静音 / 取消静音", "Выкл / Вкл звук");
+            Add("act_PLAY_PAUSE", "Mídia: Play / Pause", "Media: Play / Pause", "Multimedia: Reproducir / Pausa", "Média : Lecture / Pause",
+                "Medien: Wiedergabe / Pause", "Media: Riproduci / Pausa", "メディア: 再生 / 一時停止", "미디어: 재생 / 일시 정지", "媒体: 播放 / 暂停", "Медиа: Воспр. / Пауза");
+            Add("act_NEXT_TRACK", "Mídia: Próxima faixa", "Media: Next Track", "Multimedia: Pista siguiente", "Média : Piste suivante",
+                "Medien: Nächster Titel", "Media: Traccia successiva", "メディア: 次のトラック", "미디어: 다음 트랙", "媒体: 下一曲", "Медиа: След. трек");
+            Add("act_PREV_TRACK", "Mídia: Faixa anterior", "Media: Previous Track", "Multimedia: Pista anterior", "Média : Piste précédente",
+                "Medien: Vorheriger Titel", "Media: Traccia precedente", "メディア: 前のトラック", "미디어: 이전 트랙", "媒体: 上一曲", "Медиа: Пред. трек");
+            Add("act_SPEED_CYCLE", "Alterar DPI", "Cycle DPI", "Cambiar DPI", "Changer DPI", "DPI wechseln", "Cambia DPI", "DPI 切替", "DPI 변경", "切换 DPI", "Переключить DPI");
+            Add("act_SPEED_UP", "Mouse: Aumentar Velocidade", "Mouse: Speed Up", "Ratón: Aumentar velocidad", "Souris : Augmenter vitesse",
+                "Maus: Tempo erhöhen", "Mouse: Aumenta velocità", "マウス: 速度を上げる", "마우스: 속도 높이기", "鼠标: 提高速度", "Мышь: Быстрее");
+            Add("act_SPEED_DOWN", "Mouse: Diminuir Velocidade", "Mouse: Speed Down", "Ratón: Reducir velocidad", "Souris : Réduire vitesse",
+                "Maus: Tempo verringern", "Mouse: Riduci velocità", "マウス: 速度を下げる", "마우스: 속도 낮추기", "鼠标: 降低速度", "Мышь: Медленнее");
+            Add("act_SPEED_RESET", "Mouse: Velocidade Padrão (10)", "Mouse: Default Speed (10)", "Ratón: Velocidad estándar (10)", "Souris : Vitesse par défaut (10)",
+                "Maus: Standardtempo (10)", "Mouse: Velocità predefinita (10)", "マウス: 標準速度 (10)", "마우스: 기본 속도 (10)", "鼠标: 默认速度 (10)", "Мышь: Стандарт (10)");
+            Add("act_DOUBLE_CLICK", "Mouse: Duplo Clique Esquerdo", "Mouse: Left Double-Click", "Ratón: Doble clic izquierdo", "Souris : Double-clic gauche",
+                "Maus: Linker Doppelklick", "Mouse: Doppio clic sinistro", "マウス: 左ダブルクリック", "마우스: 왼쪽 더블 클릭", "鼠标: 左键双击", "Мышь: Двойной ЛКМ");
+            Add("act_LEFT_CLICK", "Mouse: Clique Esquerdo", "Mouse: Left Click", "Ratón: Clic izquierdo", "Souris : Clic gauche",
+                "Maus: Linksklick", "Mouse: Clic sinistro", "マウス: 左クリック", "마우스: 왼쪽 클릭", "鼠标: 左键点击", "Мышь: Левый клик");
+            Add("act_RIGHT_CLICK", "Mouse: Clique Direito", "Mouse: Right Click", "Ratón: Clic derecho", "Souris : Clic droit",
+                "Maus: Rechtsklick", "Mouse: Clic destro", "マウス: 右クリック", "마우스: 오른쪽 클릭", "鼠标: 右键点击", "Мышь: Правый клик");
+            Add("act_MIDDLE_CLICK", "Mouse: Clique do Scroll (Meio)", "Mouse: Middle Click", "Ratón: Clic central", "Souris : Clic du milieu",
+                "Maus: Mittelklick", "Mouse: Clic centrale", "マウス: 中クリック", "마우스: 휠(가운데) 클릭", "鼠标: 中键点击", "Мышь: Средний клик");
+            Add("act_BACK", "Mouse: Voltar", "Mouse: Back", "Ratón: Atrás", "Souris : Précédent", "Maus: Zurück", "Mouse: Indietro", "マウス: 戻る", "마우스: 뒤로", "鼠标: 后退", "Мышь: Назад");
+            Add("act_FORWARD", "Mouse: Avançar", "Mouse: Forward", "Ratón: Adelante", "Souris : Suivant", "Maus: Vorwärts", "Mouse: Avanti", "マウス: 進む", "마우스: 앞으로", "鼠标: 前进", "Мышь: Вперед");
+            Add("act_COPY", "Teclado: Copiar (Ctrl+C)", "Keyboard: Copy (Ctrl+C)", "Teclado: Copiar (Ctrl+C)", "Clavier : Copier (Ctrl+C)",
+                "Tastatur: Kopieren (Ctrl+C)", "Tastiera: Copia (Ctrl+C)", "キーボード: コピー (Ctrl+C)", "키보드: 복사 (Ctrl+C)", "键盘: 复制 (Ctrl+C)", "Клавиатура: Копировать (Ctrl+C)");
+            Add("act_PASTE", "Teclado: Colar (Ctrl+V)", "Keyboard: Paste (Ctrl+V)", "Teclado: Pegar (Ctrl+V)", "Clavier : Coller (Ctrl+V)",
+                "Tastatur: Einfügen (Ctrl+V)", "Tastiera: Incolla (Ctrl+V)", "キーボード: 貼り付け (Ctrl+V)", "키보드: 붙여넣기 (Ctrl+V)", "键盘: 粘贴 (Ctrl+V)", "Клавиатура: Вставить (Ctrl+V)");
+            Add("act_CUT", "Teclado: Recortar (Ctrl+X)", "Keyboard: Cut (Ctrl+X)", "Teclado: Cortar (Ctrl+X)", "Clavier : Couper (Ctrl+X)",
+                "Tastatur: Ausschneiden (Ctrl+X)", "Tastiera: Taglia (Ctrl+X)", "キーボード: 切り取り (Ctrl+X)", "키보드: 잘라내기 (Ctrl+X)", "键盘: 剪切 (Ctrl+X)", "Клавиатура: Вырезать (Ctrl+X)");
+            Add("act_UNDO", "Teclado: Desfazer (Ctrl+Z)", "Keyboard: Undo (Ctrl+Z)", "Teclado: Deshacer (Ctrl+Z)", "Clavier : Annuler (Ctrl+Z)",
+                "Tastatur: Rückgängig (Ctrl+Z)", "Tastiera: Annulla (Ctrl+Z)", "キーボード: 元に戻す (Ctrl+Z)", "키보드: 실행 취소 (Ctrl+Z)", "键盘: 撤销 (Ctrl+Z)", "Клавиатура: Отменить (Ctrl+Z)");
+            Add("act_REDO", "Teclado: Refazer (Ctrl+Y)", "Keyboard: Redo (Ctrl+Y)", "Teclado: Rehacer (Ctrl+Y)", "Clavier : Rétablir (Ctrl+Y)",
+                "Tastatur: Wiederholen (Ctrl+Y)", "Tastiera: Ripeti (Ctrl+Y)", "キーボード: やり直し (Ctrl+Y)", "키보드: 다시 실행 (Ctrl+Y)", "键盘: 重做 (Ctrl+Y)", "Клавиатура: Повторить (Ctrl+Y)");
+            Add("act_SELECT_ALL", "Teclado: Selecionar Tudo (Ctrl+A)", "Keyboard: Select All (Ctrl+A)", "Teclado: Seleccionar todo (Ctrl+A)", "Clavier : Tout sélectionner (Ctrl+A)",
+                "Tastatur: Alles auswählen (Ctrl+A)", "Tastiera: Seleziona tutto (Ctrl+A)", "キーボード: すべて選択 (Ctrl+A)", "키보드: 모두 선택 (Ctrl+A)", "键盘: 全选 (Ctrl+A)", "Клавиатура: Выбрать все (Ctrl+A)");
+            Add("act_CLOSE_TAB", "Atalho: Fechar Aba (Ctrl+W)", "Shortcut: Close Tab (Ctrl+W)", "Atajo: Cerrar pestaña (Ctrl+W)", "Raccourci : Fermer onglet (Ctrl+W)",
+                "Kürzel: Tab schließen (Ctrl+W)", "Scorciatoia: Chiudi scheda (Ctrl+W)", "ショートカット: タブを閉じる (Ctrl+W)", "단축키: 탭 닫기 (Ctrl+W)", "快捷键: 关闭标签页 (Ctrl+W)", "Сочетание: Закрыть вкладку (Ctrl+W)");
+            Add("act_NEW_TAB", "Atalho: Nova Aba (Ctrl+T)", "Shortcut: New Tab (Ctrl+T)", "Atajo: Nueva pestaña (Ctrl+T)", "Raccourci : Nouvel onglet (Ctrl+T)",
+                "Kürzel: Neuer Tab (Ctrl+T)", "Scorciatoia: Nuova scheda (Ctrl+T)", "ショートカット: 新しいタブ (Ctrl+T)", "단축키: 새 탭 (Ctrl+T)", "快捷键: 新建标签页 (Ctrl+T)", "Сочетание: Новая вкладка (Ctrl+T)");
+            Add("act_ALT_TAB", "Atalho: Alternar Janela (Alt+Tab)", "Shortcut: Switch Window (Alt+Tab)", "Atajo: Cambiar ventana (Alt+Tab)", "Raccourci : Changer fenêtre (Alt+Tab)",
+                "Kürzel: Fenster wechseln (Alt+Tab)", "Scorciatoia: Cambia finestra (Alt+Tab)", "ショートカット: ウィンドウ切替 (Alt+Tab)", "단축키: 창 전환 (Alt+Tab)", "快捷键: 切换窗口 (Alt+Tab)", "Сочетание: Сменить окно (Alt+Tab)");
+            Add("act_WIN_D", "Atalho: Área de Trabalho (Win+D)", "Shortcut: Show Desktop (Win+D)", "Atajo: Escritorio (Win+D)", "Raccourci : Bureau (Win+D)",
+                "Kürzel: Desktop anzeigen (Win+D)", "Scorciatoia: Mostra Desktop (Win+D)", "ショートカット: デスクトップ表示 (Win+D)", "단축키: 바탕 화면 보기 (Win+D)", "快捷键: 显示桌面 (Win+D)", "Сочетание: Рабочий стол (Win+D)");
+            Add("act_SCREENSHOT", "Atalho: Captura de Tela (Win+Shift+S)", "Shortcut: Screenshot (Win+Shift+S)", "Atajo: Captura (Win+Shift+S)", "Raccourci : Capture (Win+Shift+S)",
+                "Kürzel: Screenshot (Win+Shift+S)", "Scorciatoia: Cattura schermo (Win+Shift+S)", "ショートカット: スクリーンショット (Win+Shift+S)", "단축키: 스크린샷 (Win+Shift+S)", "快捷键: 截图 (Win+Shift+S)", "Сочетание: Скриншот (Win+Shift+S)");
+            Add("act_TASK_MGR", "Atalho: Gerenciador de Tarefas (Ctrl+Shift+Esc)", "Shortcut: Task Manager (Ctrl+Shift+Esc)", "Atajo: Administrador de tareas (Ctrl+Shift+Esc)", "Raccourci : Gestionnaire des tâches (Ctrl+Shift+Esc)",
+                "Kürzel: Task-Manager (Ctrl+Shift+Esc)", "Scorciatoia: Gestione attività (Ctrl+Shift+Esc)", "ショートカット: タスクマネージャー (Ctrl+Shift+Esc)", "단축키: 작업 관리자 (Ctrl+Shift+Esc)", "快捷键: 任务管理器 (Ctrl+Shift+Esc)", "Сочетание: Диспетчер задач (Ctrl+Shift+Esc)");
+            Add("act_ENTER", "Tecla: Enter", "Key: Enter", "Tecla: Enter", "Touche : Entrée", "Taste: Enter", "Tasto: Invio", "キー: Enter", "키: Enter", "按键: Enter", "Клавиша: Enter");
+            Add("act_ESC", "Tecla: Esc", "Key: Esc", "Tecla: Esc", "Touche : Échap", "Taste: Esc", "Tasto: Esc", "キー: Esc", "키: Esc", "按键: Esc", "Клавиша: Esc");
+            Add("act_SPACE", "Tecla: Espaço", "Key: Space", "Tecla: Espacio", "Touche : Espace", "Taste: Leertaste", "Tasto: Spazio", "キー: Space", "키: Space", "按键: 空格", "Клавиша: Пробел");
+            Add("act_BACKSPACE", "Tecla: Backspace", "Key: Backspace", "Tecla: Backspace", "Touche : Retour arrière", "Taste: Rücktaste", "Tasto: Backspace", "キー: Backspace", "키: Backspace", "按键: 退格", "Клавиша: Backspace");
+            Add("act_DELETE", "Tecla: Delete", "Key: Delete", "Tecla: Suprimir", "Touche : Suppr", "Taste: Entf", "Tasto: Canc", "キー: Delete", "키: Delete", "按键: Delete", "Клавиша: Delete");
+            Add("act_TAB", "Tecla: Tab", "Key: Tab", "Tecla: Tab", "Touche : Tab", "Taste: Tab", "Tasto: Tab", "キー: Tab", "키: Tab", "按键: Tab", "Клавиша: Tab");
+            Add("act_F1", "Tecla: F1 (Ajuda)", "Key: F1 (Help)", "Tecla: F1 (Ayuda)", "Touche : F1 (Aide)", "Taste: F1 (Hilfe)", "Tasto: F1 (Aiuto)", "キー: F1 (ヘルプ)", "키: F1 (도움말)", "按键: F1 (帮助)", "Клавиша: F1 (Справка)");
+            Add("act_F2", "Tecla: F2 (Renomear)", "Key: F2 (Rename)", "Tecla: F2 (Renombrar)", "Touche : F2 (Renommer)", "Taste: F2 (Umbenennen)", "Tasto: F2 (Rinomina)", "キー: F2 (名前変更)", "키: F2 (이름 바꾸기)", "按键: F2 (重命名)", "Клавиша: F2 (Переим.)");
+            Add("act_F3", "Tecla: F3 (Pesquisar)", "Key: F3 (Search)", "Tecla: F3 (Buscar)", "Touche : F3 (Rechercher)", "Taste: F3 (Suchen)", "Tasto: F3 (Cerca)", "キー: F3 (検索)", "키: F3 (검색)", "按键: F3 (搜索)", "Клавиша: F3 (Поиск)");
+            Add("act_F4", "Tecla: F4", "Key: F4", "Tecla: F4", "Touche : F4", "Taste: F4", "Tasto: F4", "キー: F4", "키: F4", "按键: F4", "Клавиша: F4");
+            Add("act_F5", "Tecla: F5 (Atualizar)", "Key: F5 (Refresh)", "Tecla: F5 (Actualizar)", "Touche : F5 (Actualiser)", "Taste: F5 (Aktualisieren)", "Tasto: F5 (Aggiorna)", "キー: F5 (更新)", "키: F5 (새로 고침)", "按键: F5 (刷新)", "Клавиша: F5 (Обновить)");
+            Add("act_F6", "Tecla: F6", "Key: F6", "Tecla: F6", "Touche : F6", "Taste: F6", "Tasto: F6", "キー: F6", "키: F6", "按键: F6", "Клавиша: F6");
+            Add("act_F7", "Tecla: F7", "Key: F7", "Tecla: F7", "Touche : F7", "Taste: F7", "Tasto: F7", "キー: F7", "키: F7", "按键: F7", "Клавиша: F7");
+            Add("act_F8", "Tecla: F8", "Key: F8", "Tecla: F8", "Touche : F8", "Taste: F8", "Tasto: F8", "キー: F8", "키: F8", "按键: F8", "Клавиша: F8");
+            Add("act_F9", "Tecla: F9", "Key: F9", "Tecla: F9", "Touche : F9", "Taste: F9", "Tasto: F9", "キー: F9", "키: F9", "按键: F9", "Клавиша: F9");
+            Add("act_F10", "Tecla: F10 (Menu)", "Key: F10 (Menu)", "Tecla: F10 (Menú)", "Touche : F10 (Menu)", "Taste: F10 (Menü)", "Tasto: F10 (Menu)", "キー: F10 (メニュー)", "키: F10 (메뉴)", "按键: F10 (菜单)", "Клавиша: F10 (Меню)");
+            Add("act_F11", "Tecla: F11 (Tela cheia)", "Key: F11 (Fullscreen)", "Tecla: F11 (Pantalla completa)", "Touche : F11 (Plein écran)", "Taste: F11 (Vollbild)", "Tasto: F11 (Schermo intero)", "キー: F11 (全画面)", "키: F11 (전체 화면)", "按键: F11 (全屏)", "Клавиша: F11 (Полный экран)");
+            Add("act_F12", "Tecla: F12 (DevTools)", "Key: F12 (DevTools)", "Tecla: F12 (DevTools)", "Touche : F12 (DevTools)", "Taste: F12 (DevTools)", "Tasto: F12 (DevTools)", "キー: F12 (開発者ツール)", "키: F12 (개발자 도구)", "按键: F12 (开发者工具)", "Клавиша: F12 (DevTools)");
+
+            // Tab 2: Mouse / Windows
+            Add("grp_speed",
+                "Movimento e Scroll (nativo do Windows)", "Movement and Scroll (Windows native)", "Movimiento y Scroll (nativo de Windows)",
+                "Mouvement et défilement (Windows natif)", "Bewegung und Scrollen (Windows nativ)", "Movimento e Scorrimento (nativo Windows)",
+                "移動とスクロール (Windows 標準)", "이동 및 스크롤 (Windows 기본)", "移动与滚轮 (Windows 原生)", "Движение и прокрутка (Windows)");
+            Add("lbl_speed", "Velocidade:", "Speed:", "Velocidad:", "Vitesse :", "Tempo:", "Velocità:", "速度:", "속도:", "指针速度:", "Скорость:");
+            Add("lbl_slow", "Lenta", "Slow", "Lento", "Lent", "Langsam", "Lenta", "遅い", "느림", "慢", "Медленно");
+            Add("lbl_fast", "Rápida", "Fast", "Rápido", "Rapide", "Schnell", "Veloce", "速い", "빠름", "快", "Быстро");
+            Add("lbl_scroll_lines", "Linhas do Scroll:", "Scroll Lines:", "Líneas de Scroll:", "Lignes défilées :", "Scrollzeilen:", "Righe scorrimento:", "スクロール行数:", "스크롤 줄 수:", "滚动行数:", "Строк прокрутки:");
+            Add("lbl_dbl_click", "Duplo clique (ms):", "Double-click (ms):", "Doble clic (ms):", "Double-clic (ms) :", "Doppelklick (ms):", "Doppio clic (ms):", "ダブルクリック(ms):", "더블 클릭(ms):", "双击间隔(ms):", "Двойной клик(мс):");
+            Add("lbl_step", "Passo (+/-):", "Step (+/-):", "Paso (+/-):", "Pas (+/-) :", "Schritt (+/-):", "Passo (+/-):", "ステップ (+/-):", "단계 (+/-):", "步长 (+/-):", "Шаг (+/-):");
+            Add("lbl_dpi_cycle", "Ciclo DPI (sim.):", "DPI Cycle (sim.):", "Ciclo DPI (sim.):", "Cycle DPI (sim.) :", "DPI-Zyklus (sim.):", "Ciclo DPI (sim.):", "DPIサイクル:", "DPI 순환:", "DPI 档位循环:", "Цикл DPI (сим.):");
+
+            Add("grp_pointer",
+                "Opções do Ponteiro (igual ao Windows)", "Pointer Options (Windows Control Panel)", "Opciones del puntero (como en Windows)",
+                "Options du pointeur (comme Windows)", "Zeigeroptionen (wie Windows)", "Opzioni puntatore (come Windows)",
+                "ポインター設定 (Windows互換)", "포인터 옵션 (Windows 제어판)", "指针选项 (与 Windows 同步)", "Параметры указателя (Windows)");
+            Add("chk_trails", "Exibir rastro do ponteiro", "Display pointer trails", "Mostrar estela del puntero", "Afficher la trace du pointeur",
+                "Mausspur anzeigen", "Mostra scia del puntatore", "ポインターの軌跡を表示", "포인터 자국 표시", "显示指针轨迹", "Отображать след указателя");
+            Add("lbl_short", "Curto", "Short", "Corto", "Court", "Kurz", "Corta", "短い", "짧게", "短", "Короткий");
+            Add("lbl_long", "Longo", "Long", "Largo", "Long", "Lang", "Lunga", "長い", "길게", "长", "Длинный");
+            Add("chk_precision", "Aprimorar precisão do ponteiro", "Enhance pointer precision", "Mejorar precisión del puntero", "Améliorer précision du pointeur",
+                "Zeigerbeschleunigung verbessern", "Aumenta precisione puntatore", "ポインターの精度を高める", "포인터 정확도 향상", "提高指针精确度", "Повысить точность указателя");
+            Add("chk_snapto", "Mover ponteiro para o botão padrão", "Snap pointer to default button", "Mover puntero al botón predet.", "Placer sur le bouton par défaut",
+                "Zur Standardschaltfläche springen", "Sposta sul pulsante predefinito", "既定のボタンへ自動移動", "기본 단추로 포인터 이동", "自动移动到默认按钮", "На кнопку по умолчанию");
+            Add("chk_vanish", "Ocultar ponteiro ao digitar", "Hide pointer while typing", "Ocultar puntero al escribir", "Masquer pendant la frappe",
+                "Bei Eingabe ausblenden", "Nascondi durante la digitazione", "入力中にポインターを隠す", "입력할 때 포인터 숨기기", "打字时隐藏指针", "Скрывать при вводе текста");
+            Add("chk_sonar", "Localizar ponteiro com CTRL", "Show pointer location with CTRL", "Mostrar ubicación con CTRL", "Localiser avec la touche CTRL",
+                "Zeigerposition mit STRG zeigen", "Mostra posizione con CTRL", "CTRLキーで位置を表示", "CTRL 키로 포인터 위치 표시", "按 CTRL 显示指针位置", "Найти указатель по CTRL");
+            Add("chk_swap", "Inverter botões esquerdo e direito", "Swap primary and secondary buttons", "Intercambiar botones izq. y der.", "Permuter boutons principal/secondaire",
+                "Primäre und sekundäre Taste tauschen", "Inverti tasto destro e sinistro", "左右のボタンを切り替える", "왼쪽과 오른쪽 버튼 바꾸기", "切换主按钮和次按钮", "Поменять ЛКМ и ПКМ");
+
+            Add("grp_tray",
+                "Notificações e Bandeja (Systray)", "Notifications and System Tray", "Notificaciones y Bandeja (Systray)",
+                "Notifications et barre système", "Benachrichtigungen & Systray", "Notifiche e Area di notifica",
+                "通知とタスクトレイ", "알림 및 시스템 트레이", "通知与系统托盘", "Уведомления и трей");
+            Add("chk_notify", "Notificações gerais", "General notifications", "Notificaciones generales", "Notifications générales",
+                "Allgemeine Meldungen", "Notifiche generali", "一般通知", "일반 알림", "常规通知", "Общие уведомления");
+            Add("chk_dpi_osd", "Aviso DPI/Vel (sem som)", "DPI/Speed OSD (silent)", "Aviso DPI/Vel (sin sonido)", "OSD DPI/Vitesse (silencieux)",
+                "DPI/Tempo-OSD (lautlos)", "Avviso DPI/Vel (silenzioso)", "DPI/速度 OSD (無音)", "DPI/속도 OSD (무음)", "DPI/速度浮窗 (静音)", "Индикатор DPI (без звука)");
+            Add("chk_hide_tray", "Ocultar ícone da bandeja", "Hide tray icon", "Ocultar icono de bandeja", "Masquer icône systray",
+                "Traysymbol ausblenden", "Nascondi icona tray", "トレイアイコンを隠す", "트레이 아이콘 숨기기", "隐藏托盘图标", "Скрыть значок в трее");
+            Add("chk_autostart", "Iniciar com o Windows (no systray)", "Start with Windows (in tray)", "Iniciar con Windows (en bandeja)", "Démarrer avec Windows (en barre)",
+                "Mit Windows starten (im Tray)", "Avvia con Windows (in tray)", "Windows と同時に起動", "Windows 시작 시 자동 실행", "随 Windows 启动 (托盘模式)", "Автозапуск с Windows (в трее)");
+            Add("rb_close_tray", "Botão fechar minimiza para a bandeja", "Close button minimizes to tray", "Cerrar minimiza a la bandeja", "Fermer réduit dans la barre",
+                "Schließen minimiert in den Tray", "Chiudi riduce a icona nel tray", "閉じるでトレイに最小化", "닫기 시 트레이로 최소화", "关闭时最小化到托盘", "Сворачивать в трей при закрытии");
+            Add("rb_close_exit", "Botão fechar encerra o programa", "Close button exits program", "Cerrar finaliza el programa", "Fermer quitte le programme",
+                "Schließen beendet das Programm", "Chiudi termina il programma", "閉じるでプログラムを終了", "닫기 시 프로그램 종료", "关闭时直接退出程序", "Закрывать программу при выходе");
+
+            Add("grp_cursors",
+                "Esquema de Ponteiros (Cursores do Windows)", "Pointer Scheme (Windows Cursors)", "Esquema de Punteros (Cursores de Windows)",
+                "Modèle de pointeurs (Curseurs Windows)", "Zeigerschema (Windows-Cursor)", "Schema Puntatori (Cursori Windows)",
+                "ポインタースキーム (Windows カーソル)", "포인터 구성표 (Windows 커서)", "指针方案 (Windows 光标)", "Схема указателей (Курсоры Windows)");
+            Add("btn_win_cursors",
+                "Abrir Ponteiros do Windows (.cur / .ani)", "Open Windows Pointers (.cur / .ani)", "Abrir Punteros de Windows (.cur / .ani)",
+                "Ouvrir Pointeurs Windows (.cur / .ani)", "Windows-Zeiger öffnen (.cur / .ani)", "Apri Puntatori Windows (.cur / .ani)",
+                "Windows ポインター設定 (.cur / .ani)", "Windows 포인터 열기 (.cur / .ani)", "打开 Windows 指针设置 (.cur / .ani)", "Открыть указатели Windows (.cur / .ani)");
+            Add("btn_polling",
+                "Medidor Polling Rate (Hz)", "Polling Rate Meter (Hz)", "Medidor Polling Rate (Hz)",
+                "Mesure Polling Rate (Hz)", "Polling-Rate-Messer (Hz)", "Misuratore Polling Rate (Hz)",
+                "ポーリングレート計測 (Hz)", "폴링 레이트 측정기 (Hz)", "轮询率测试 (Hz)", "Частота опроса (Hz)");
+
+            // Tab 3: About / Tips
+            Add("about_header_body",
+                "Dispositivo: VID_09DA:PID_054F  ·  Canal proprietário: MI_00&&COL04 (0xFFA0:0x00A5)\nCompatível com pacotes 125 Hz (04 44 30), 250 Hz (04 41 2C) e 500 Hz (04 82 26). Sem driver legado.",
+                "Device: VID_09DA:PID_054F  ·  Proprietary channel: MI_00&&COL04 (0xFFA0:0x00A5)\nSupports 125 Hz (04 44 30), 250 Hz (04 41 2C) and 500 Hz (04 82 26) packets. No legacy driver required.",
+                "Dispositivo: VID_09DA:PID_054F  ·  Canal propietario: MI_00&&COL04 (0xFFA0:0x00A5)\nCompatible con paquetes 125 Hz (04 44 30), 250 Hz (04 41 2C) y 500 Hz (04 82 26). Sin driver legado.",
+                "Périphérique : VID_09DA:PID_054F  ·  Canal propriétaire : MI_00&&COL04 (0xFFA0:0x00A5)\nCompatible avec les paquets 125 Hz (04 44 30), 250 Hz (04 41 2C) et 500 Hz (04 82 26). Sans pilote hérité.",
+                "Gerät: VID_09DA:PID_054F  ·  Proprietärer Kanal: MI_00&&COL04 (0xFFA0:0x00A5)\nUnterstützt 125 Hz (04 44 30), 250 Hz (04 41 2C) und 500 Hz (04 82 26) Pakete. Kein Legacy-Treiber nötig.",
+                "Dispositivo: VID_09DA:PID_054F  ·  Canale proprietario: MI_00&&COL04 (0xFFA0:0x00A5)\nCompatibile con pacchetti 125 Hz (04 44 30), 250 Hz (04 41 2C) e 500 Hz (04 82 26). Senza driver legacy.",
+                "デバイス: VID_09DA:PID_054F  ·  専用チャネル: MI_00&&COL04 (0xFFA0:0x00A5)\n125 Hz (04 44 30)、250 Hz (04 41 2C)、500 Hz (04 82 26) パケット対応。旧ドライバ不要。",
+                "장치: VID_09DA:PID_054F  ·  전용 채널: MI_00&&COL04 (0xFFA0:0x00A5)\n125 Hz (04 44 30), 250 Hz (04 41 2C), 500 Hz (04 82 26) 패킷 지원. 구형 드라이버 불필요.",
+                "设备: VID_09DA:PID_054F  ·  私有通道: MI_00&&COL04 (0xFFA0:0x00A5)\n兼容 125 Hz (04 44 30)、250 Hz (04 41 2C) 和 500 Hz (04 82 26) 数据包，无需老旧驱动。",
+                "Устройство: VID_09DA:PID_054F  ·  Канал: MI_00&&COL04 (0xFFA0:0x00A5)\nСовместимо с пакетами 125 Гц (04 44 30), 250 Гц (04 41 2C) и 500 Гц (04 82 26). Без старых драйверов.");
+
+            Add("grp_dpi_tips", "Resolução / DPI recomendado por monitor", "Recommended DPI / Screen Resolution", "Resolución / DPI recomendado por monitor",
+                "Résolution / DPI recommandé par écran", "Empfohlene DPI pro Bildschirmauflösung", "Risoluzione / DPI consigliati per monitor",
+                "モニター解像度別の推奨 DPI", "모니터 해상도별 권장 DPI", "按显示器分辨率推荐 DPI", "Рекомендуемый DPI для экранов");
+            Add("dpi_tips_body",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Alta resolução / rápido → 2000 DPI\nQuanto maior o DPI, mais pontos o cursor percorre por polegada movida.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • High resolution / fast → 2000 DPI\nHigher DPI moves the cursor farther per inch of physical mouse movement.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Alta resolución / rápido → 2000 DPI\nCuanto mayor es el DPI, más puntos recorre el cursor por cada pulgada movida.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Haute résolution / rapide → 2000 DPI\nPlus le DPI est élevé, plus le curseur se déplace par pouce parcouru.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Hohe Auflösung / schnell → 2000 DPI\nJe höher der DPI-Wert, desto weiter bewegt sich der Zeiger pro Zoll.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Alta risoluzione / veloce → 2000 DPI\nPiù alto è il DPI, più punti percorre il cursore per pollice spostato.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • 高解像度 / 高速 → 2000 DPI\nDPIが高いほど、マウスを動かした際のカーソル移動量が大きくなります。",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • 고해상도 / 빠름 → 2000 DPI\nDPI가 높을수록 마우스를 움직일 때 커서가 더 멀리 이동합니다.",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • 高分辨率 / 快速 → 2000 DPI\nDPI 越高，鼠标移动每英寸时光标移动的距离就越远。",
+                "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n• 1920×1200 → 1600 DPI   • Высокое разрешение / быстр. → 2000 DPI\nЧем выше DPI, тем дальше смещается курсор на дюйм движения мыши.");
+
+            Add("grp_hz_tips", "Taxa de Relatório / Polling Rate (MRR)", "Report Rate / Polling Rate (MRR)", "Tasa de Sondeo / Polling Rate (MRR)",
+                "Taux de rapport / Polling Rate (MRR)", "Abfragerate / Polling Rate (MRR)", "Frequenza di Polling (MRR)",
+                "レポートレート / ポーリングレート (MRR)", "보고율 / 폴링 레이트 (MRR)", "报告率 / 轮询率 (MRR)", "Частота опроса / Polling Rate (MRR)");
+            Add("hz_tips_body",
+                "• 125 Hz (8 ms) — Escritório: padrão USB, menor consumo de pilha.\n• 250 Hz (4 ms) — Design de fotos: equilíbrio entre resposta e autonomia.\n• 500 Hz (2 ms) — Jogos: menor atraso, mas gasta mais bateria.\nSe o cursor falhar ou desfasar, reduza a taxa de relatório.",
+                "• 125 Hz (8 ms) — Office: USB standard, lowest battery consumption.\n• 250 Hz (4 ms) — Photo/Design: balanced responsiveness and battery life.\n• 500 Hz (2 ms) — Gaming: lowest latency, higher battery drain.\nIf the cursor stutters or lags, lower the report rate.",
+                "• 125 Hz (8 ms) — Oficina: estándar USB, menor consumo de batería.\n• 250 Hz (4 ms) — Diseño: equilibrio entre respuesta y autonomía.\n• 500 Hz (2 ms) — Juegos: menor latencia, mayor consumo de batería.\nSi el cursor falla o tiene retraso, reduce la tasa de sondeo.",
+                "• 125 Hz (8 ms) — Bureau : standard USB, autonomie maximale.\n• 250 Hz (4 ms) — Design/Photo : équilibre entre réactivité et batterie.\n• 500 Hz (2 ms) — Jeux : latence minimale, consomme plus de pile.\nSi le curseur saccade, réduisez le taux de rapport.",
+                "• 125 Hz (8 ms) — Büro: USB-Standard, geringster Batterieverbrauch.\n• 250 Hz (4 ms) — Design: Ausgewogene Reaktion und Laufzeit.\n• 500 Hz (2 ms) — Gaming: Geringste Latenz, höherer Verbrauch.\nBei Rucklern die Abfragerate verringern.",
+                "• 125 Hz (8 ms) — Ufficio: standard USB, minor consumo batteria.\n• 250 Hz (4 ms) — Design: equilibrio tra risposta e autonomia.\n• 500 Hz (2 ms) — Giochi: latenza minima, consuma più batteria.\nSe il cursore salta, riduci la frequenza di polling.",
+                "• 125 Hz (8 ms) — オフィス: USB標準、最も省電力。\n• 250 Hz (4 ms) — デザイン: 応答性と電池持ちのバランス。\n• 500 Hz (2 ms) — ゲーム: 最小遅延、電池消費は増加。\nカーソルが飛ぶ場合はレートを下げてください。",
+                "• 125 Hz (8 ms) — 사무용: USB 표준, 배터리 소모 최소화.\n• 250 Hz (4 ms) — 디자인: 반응성과 배터리 수명의 균형.\n• 500 Hz (2 ms) — 게임: 최소 지연, 배터리 소모 증가.\n커서가 끊기면 보고율을 낮추세요.",
+                "• 125 Hz (8 ms) — 办公：USB 标准，耗电最低。\n• 250 Hz (4 ms) — 设计：响应与续航均衡。\n• 500 Hz (2 ms) — 游戏：延迟最低，耗电较快。\n如光标卡顿或跳帧，请调低报告率。",
+                "• 125 Гц (8 мс) — Офис: стандарт USB, минимальный расход батареи.\n• 250 Гц (4 мс) — Дизайн: баланс отклика и автономности.\n• 500 Гц (2 мс) — Игры: минимальная задержка, выше расход батареи.\nПри сбоях курсора снизьте частоту опроса.");
+
+            Add("grp_power_tips", "Economia de Energia, Bateria e Sinal RF", "Power Saving, Battery & RF Signal", "Ahorro de Energía, Batería y Señal RF",
+                "Économie d'énergie, batterie et signal RF", "Energiesparen, Batterie & RF-Signal", "Risparmio Energetico, Batteria e Segnale RF",
+                "省電力・バッテリー・RF信号", "절전, 배터리 및 RF 신호", "节能、电池与无线射频信号", "Энергосбережение, батарея и RF-сигнал");
+            Add("power_tips_body",
+                "• Use mousepad de cor clara (economiza mais energia que preto) e pilhas recarregáveis em 500 Hz.\n• Desligue a chave do mouse em viagens. Abaixo de 1,1 V / 25% o ponteiro laser pode falhar.\n• Reativação: por movimento (~0,8 mA) vs. por clique (~0,01 mA).\n• Sinal sem fio: quanto menor o indicador, melhor (< 120 é ótimo). Use extensão USB se houver interferência.\n• Canal RF: Auto Salto (1 kit) ou Trava de Canal / Channel-lock (vários kits no mesmo local).",
+                "• Use a light-colored mousepad (saves more power than black) and rechargeable batteries at 500 Hz.\n• Turn off the mouse switch when traveling. Below 1.1 V / 25% the laser sensor may stutter.\n• Wakeup: by movement (~0.8 mA) vs. by click (~0.01 mA).\n• Wireless signal: lower indicator is better (< 120 is great). Use a USB extension if interference occurs.\n• RF Channel: Auto-Hopping (1 kit) or Channel-lock (multiple kits nearby).",
+                "• Usa una alfombrilla clara (ahorra más energía que una negra) y pilas recargables en 500 Hz.\n• Apaga el interruptor al viajar. Por debajo de 1,1 V / 25% el sensor láser puede fallar.\n• Reactivación: por movimiento (~0,8 mA) vs. por clic (~0,01 mA).\n• Señal inalámbrica: cuanto menor el indicador, mejor (< 120 es óptimo). Usa extensión USB si hay interferencia.\n• Canal RF: Salto automático (1 kit) o Bloqueo de canal (varios kits cerca).",
+                "• Utilisez un tapis clair (économise plus que le noir) et des piles rechargeables à 500 Hz.\n• Éteignez la souris en voyage. Sous 1,1 V / 25 %, le capteur laser peut décrocher.\n• Réveil : par mouvement (~0,8 mA) vs par clic (~0,01 mA).\n• Signal sans fil : plus l'indice est bas, mieux c'est (< 120 optimal). Utilisez une rallonge USB contre les interférences.\n• Canal RF : Saut auto (1 kit) ou Verrouillage de canal (plusieurs kits proches).",
+                "• Helles Mauspad nutzen (spart mehr Strom als schwarz) und Akkus bei 500 Hz verwenden.\n• Unterwegs den Schalter ausschalten. Unter 1,1 V / 25 % kann der Lasersensor aussetzen.\n• Aufwecken: per Bewegung (~0,8 mA) vs. per Klick (~0,01 mA).\n• Funksignal: kleinerer Wert ist besser (< 120 optimal). Bei Störungen USB-Verlängerung nutzen.\n• RF-Kanal: Auto-Hop (1 Set) oder Kanalsperre (mehrere Sets vor Ort).",
+                "• Usa un tappetino chiaro (risparmia energia rispetto al nero) e batterie ricaricabili a 500 Hz.\n• Spegni il mouse in viaggio. Sotto 1,1 V / 25% il puntatore laser può saltare.\n• Riattivazione: movimento (~0,8 mA) vs clic (~0,01 mA).\n• Segnale wireless: più basso è meglio (< 120 ottimale). Usa una prolunga USB contro le interferenze.\n• Canale RF: Auto-Salto (1 kit) o Blocco Canale (più kit vicini).",
+                "• 明るい色のマウスパッド（黒より省電力）と 500 Hz 時は充電池の使用を推奨します。\n• 移動時は電源スイッチを OFF に。1.1 V / 25% 未満ではセンサーが飛ぶことがあります。\n• 復帰方式: 移動復帰 (~0.8 mA) と クリック復帰 (~0.01 mA)。\n• 無線信号: 値が小さいほど良好 (< 120 が最適)。干渉時は USB 延長ケーブルをご使用ください。\n• RF チャネル: オートホップ (1セット) または チャネルロック (複数セット併用時)。",
+                "• 밝은 색 마우스패드(검은색보다 절전 효과)와 500 Hz 사용 시 충전지를 권장합니다.\n• 이동 시 전원 스위치를 끄세요. 1.1 V / 25% 미만에서는 레이저 포인터가 끊길 수 있습니다.\n• 절전 해제: 움직임 (~0.8 mA) vs 클릭 (~0.01 mA).\n• 무선 신호: 수치가 낮을수록 좋습니다 (< 120 권장). 간섭 시 USB 연장 케이블을 사용하세요.\n• RF 채널: 자동 호핑(1세트) 또는 채널 잠금(여러 세트 동시 사용 시).",
+                "• 建议使用浅色鼠标垫（比黑色更省电），500 Hz 下建议使用充电电池。\n• 外出携带请关闭底部开关。电量低于 1.1 V / 25% 时激光指针可能失灵。\n• 唤醒方式：移动唤醒 (~0.8 mA) 对比 点击唤醒 (~0.01 mA)。\n• 无线信号：数值越低越好（< 120 为佳）。如有干扰请使用 USB 延长线。\n• RF 信道：自动跳频（单套件）或锁定信道（多套件同场使用）。",
+                "• Светлый коврик экономит больше заряда, чем черный; на 500 Гц лучше аккумуляторы.\n• В поездках выключайте мышь. Ниже 1,1 В / 25% лазерный сенсор может сбоить.\n• Пробуждение: движением (~0,8 мА) против клика (~0,01 мА).\n• Сигнал RF: чем ниже показатель, тем лучше (< 120 отлично). При помехах используйте USB-удлинитель.\n• Канал RF: автовыбор (1 набор) или блокировка канала (несколько наборов рядом).");
+
+            Add("grp_wheel_tips", "Scroll 4-Way (Vertical e Horizontal)", "4-Way Scroll (Vertical & Horizontal)", "Scroll 4-Way (Vertical y Horizontal)",
+                "Défilement 4 directions (Vertical & Horizontal)", "4-Wege-Scrollen (Vertikal & Horizontal)", "Scroll 4-Way (Verticale e Orizzontale)",
+                "4方向スクロール (縦・横)", "4방향 스크롤 (수직 및 수평)", "四向滚轮 (垂直与水平)", "4-позиционная прокрутка (верт. и гориз.)");
+            Add("wheel_tips_body",
+                "• Vertical: ajuste o número de linhas em Mouse / Windows → Linhas do Scroll.\n• Horizontal: no Windows e em planilhas (Excel/navegador), segure Shift + gire o scroll para rolar para os lados sem precisar inclinar a rodinha.",
+                "• Vertical: adjust the number of lines under Mouse / Windows → Scroll Lines.\n• Horizontal: in Windows and spreadsheets (Excel/browser), hold Shift + scroll wheel to scroll sideways without tilting the wheel.",
+                "• Vertical: ajusta el número de líneas en Ratón / Windows → Líneas de Scroll.\n• Horizontal: en Windows y hojas de cálculo (Excel/navegador), mantén Shift + gira el scroll para desplazarte lateralmente.",
+                "• Vertical : réglez le nombre de lignes dans Souris / Windows → Lignes défilées.\n• Horizontal : sous Windows et tableurs (Excel/navigateur), maintenez Maj + molette pour défiler latéralement.",
+                "• Vertikal: Zeilenanzahl unter Maus / Windows → Scrollzeilen einstellen.\n• Horizontal: in Windows und Tabellen (Excel/Browser) Umschalt + Mausrad drehen für seitliches Scrollen.",
+                "• Verticale: regola le righe in Mouse / Windows → Righe scorrimento.\n• Orizzontale: su Windows e fogli di calcolo (Excel/browser), tieni premuto Maiusc + rotella per scorrere lateralmente.",
+                "• 縦スクロール: 「マウス / Windows → スクロール行数」で行数を調整できます。\n• 横スクロール: Windows や Excel・ブラウザ上で Shift を押しながらホイールを回すと横移動できます。",
+                "• 수직: '마우스 / Windows → 스크롤 줄 수'에서 이동 줄 수를 조절하세요.\n• 수평: Windows 및 스프레드시트(Excel/브라우저)에서 Shift + 휠을 돌리면 가로로 스크롤됩니다.",
+                "• 垂直滚动：可在「鼠标 / Windows → 滚动行数」中调节每次滚动的行数。\n• 水平滚动：在 Windows、Excel 或浏览器中按住 Shift + 滚动滚轮即可左右横向滚动。",
+                "• Вертикальная: настройте количество строк в разделе Мышь / Windows → Строк прокрутки.\n• Горизонтальная: в Windows, Excel и браузерах удерживайте Shift + колесо мыши.");
+
+            Add("grp_app_tips", "Recursos e Atalhos do Programa", "Program Features & Shortcuts", "Funciones y Atajos del Programa",
+                "Fonctions et raccourcis du programme", "Programmfunktionen & Kürzel", "Funzioni e Scorciatoie del Programma",
+                "アプリの機能とショートカット", "프로그램 기능 및 단축키", "程序功能与快捷键", "Функции и горячие клавиши");
+            Add("app_tips_body",
+                "• Combinações: clique na caixa e aperte as teclas (F1–F24, CTRL/SHIFT/ALT/WIN, ABNT2); clique em Aplicar para salvar.\n• Cores: verde-ciano = padrão de origem do mouse  ·  laranja = ação personalizada.\n• 0x40 bloqueia win2.cn/g10 automaticamente e executa Duplo clique (padrão) ou seu atalho.\n• Botões 0x02 / 0x04 usam clique pareado (DOWN/UP) sem bloquear o mouse principal.\n• Log: filtros separados para heartbeat/scroll e movimento (MI_01). Duplo clique no .exe abre direto.",
+                "• Combos: click the box and press keys (F1–F24, CTRL/SHIFT/ALT/WIN); click Apply to save.\n• Colors: teal-cyan = factory mouse default  ·  orange = custom action.\n• 0x40 automatically blocks win2.cn/g10 and runs Double-click (default) or your shortcut.\n• Buttons 0x02 / 0x04 use paired DOWN/UP events without interfering with a primary mouse.\n• Log: separate filters for heartbeat/scroll and movement (MI_01). Double-clicking the .exe opens settings directly.",
+                "• Combinaciones: haz clic en el recuadro y pulsa las teclas (F1–F24, CTRL/SHIFT/ALT/WIN); pulsa Aplicar.\n• Colores: verde cian = predeterminado del ratón  ·  naranja = acción personalizada.\n• 0x40 bloquea win2.cn/g10 automáticamente y ejecuta Doble clic (predet.) o tu atajo.\n• Los botones 0x02 / 0x04 usan eventos emparejados DOWN/UP sin bloquear el ratón principal.\n• Registro: filtros separados para heartbeat/scroll y movimiento (MI_01). Doble clic en el .exe abre directo.",
+                "• Combinaisons : cliquez dans la zone, appuyez sur les touches (F1–F24, CTRL/SHIFT/ALT/WIN) puis Appliquer.\n• Couleurs : cyan = défaut d'origine  ·  orange = action personnalisée.\n• 0x40 bloque win2.cn/g10 automatiquement et exécute Double-clic (défaut) ou votre raccourci.\n• Les boutons 0x02 / 0x04 utilisent des clics appairés DOWN/UP sans bloquer la souris principale.\n• Journal : filtres séparés pour heartbeat/scroll et mouvement (MI_01). Double-cliquer sur l'.exe ouvre l'interface.",
+                "• Kombinationen: Feld anklicken, Tasten drücken (F1–F24, CTRL/SHIFT/ALT/WIN) und Anwenden klicken.\n• Farben: Türkis-Cyan = Mausstandard  ·  Orange = benutzerdefinierte Aktion.\n• 0x40 blockiert win2.cn/g10 automatisch und führt Doppelklick (Standard) oder Ihr Kürzel aus.\n• Tasten 0x02 / 0x04 nutzen gepaarte DOWN/UP-Ereignisse ohne die Hauptmaus zu stören.\n• Log: getrennte Filter für Heartbeat/Scroll und Bewegung (MI_01). Doppelklick auf .exe öffnet direkt.",
+                "• Combinazioni: clicca nel riquadro e premi i tasti (F1–F24, CTRL/SHIFT/ALT/WIN); clicca Applica.\n• Colori: ciano = predefinito mouse  ·  arancione = azione personalizzata.\n• 0x40 blocca win2.cn/g10 automaticamente ed esegue Doppio clic (predef.) o la tua scorciatoia.\n• I tasti 0x02 / 0x04 usano eventi accoppiati DOWN/UP senza interferire col mouse principale.\n• Log: filtri separati per heartbeat/scroll e movimento (MI_01). Doppio clic sull'.exe apre subito.",
+                "• 組み合わせ: 入力欄をクリックしてキー (F1–F24, CTRL/SHIFT/ALT/WIN) を押し「適用」で保存。\n• 色分け: シアン = マウス標準機能  ·  オレンジ = カスタム設定。\n• 0x40 は win2.cn/g10 を自動ブロックし、ダブルクリック（標準）または割り当てを実行。\n• 0x02 / 0x04 は他のマウスを妨げない DOWN/UP ペア入力を使用。\n• ログ: ハートビート/スクロールと移動 (MI_01) の個別フィルタ搭載。.exe ダブルクリックで直接開きます。",
+                "• 조합: 입력 상자를 클릭하고 키(F1–F24, CTRL/SHIFT/ALT/WIN)를 누른 뒤 적용을 클릭하세요.\n• 색상: 청록색 = 마우스 기본 기능  ·  주황색 = 사용자 지정 작업.\n• 0x40은 win2.cn/g10을 자동 차단하고 더블 클릭(기본값) 또는 단축키를 실행합니다.\n• 0x02 / 0x04 버튼은 주 마우스를 방해하지 않는 DOWN/UP 쌍 입력을 사용합니다.\n• 로그: 하트비트/스크롤과 이동(MI_01) 필터 분리 지원. .exe를 더블 클릭하면 바로 열립니다.",
+                "• 组合键：点击输入框并按下按键 (F1–F24, CTRL/SHIFT/ALT/WIN)，点击应用即可保存。\n• 颜色区分：青绿色 = 鼠标原厂默认  ·  橙色 = 自定义操作。\n• 0x40 自动屏蔽 win2.cn/g10，默认执行双击或您的自定义快捷键。\n• 0x02 / 0x04 采用成对 DOWN/UP 事件，不影响主鼠标正常使用。\n• 日志：支持单独过滤心跳/滚轮与移动 (MI_01)。双击 .exe 可直接打开设置窗口。",
+                "• Сочетания: нажмите на поле, введите клавиши (F1–F24, CTRL/SHIFT/ALT/WIN) и нажмите Применить.\n• Цвета: бирюзовый = стандарт мыши  ·  оранжевый = пользовательское действие.\n• 0x40 автоматически блокирует win2.cn/g10 и выполняет двойной клик или ваше сочетание.\n• Кнопки 0x02 / 0x04 используют парные DOWN/UP события, не мешая основной мыши.\n• Лог: отдельные фильтры для heartbeat/прокрутки и движения (MI_01). Двойной клик по .exe открывает окно.");
+
+            // About Links (NocturneDock style)
+            Add("link_github_tip",
+                "Veja meus projetos no GitHub.", "View my projects on GitHub.", "Mira mis proyectos en GitHub.",
+                "Voir mes projets sur GitHub.", "Meine Projekte auf GitHub ansehen.", "Guarda i miei progetti su GitHub.",
+                "GitHub で他のプロジェクトを見る。", "GitHub에서 내 프로젝트 보기.", "在 GitHub 查看我的项目。", "Посмотреть мои проекты на GitHub.");
+            Add("link_youtube_tip",
+                "Assista aos vídeos do meu canal.", "Watch videos on my channel.", "Mira los videos de mi canal.",
+                "Regarder les vidéos de ma chaîne.", "Videos auf meinem Kanal ansehen.", "Guarda i video sul mio canale.",
+                "YouTube チャンネルの動画を見る。", "유튜브 채널 영상 보기.", "观看我的 YouTube 频道视频。", "Смотреть видео на моем канале.");
+            Add("link_discord_tip",
+                "Entre no meu servidor do Discord.", "Join my Discord server.", "Únete a mi servidor de Discord.",
+                "Rejoindre mon serveur Discord.", "Meinem Discord-Server beitreten.", "Unisciti al mio server Discord.",
+                "Discord サーバーに参加する。", "Discord 서버 참여하기.", "加入我的 Discord 服务器。", "Присоединиться к серверу Discord.");
+            Add("link_kofi_tip",
+                "Apoie meu trabalho no Ko-fi.", "Support my work on Ko-fi.", "Apoya mi trabajo en Ko-fi.",
+                "Soutenir mon travail sur Ko-fi.", "Meine Arbeit auf Ko-fi unterstützen.", "Supporta il mio lavoro su Ko-fi.",
+                "Ko-fi で活動を支援する。", "Ko-fi에서 작업 후원하기.", "在 Ko-fi 支持我的开发。", "Поддержать мою работу на Ko-fi.");
+            Add("link_open_error",
+                "Não foi possível abrir o link.", "Could not open the link.", "No se pudo abrir el enlace.",
+                "Impossible d'ouvrir le lien.", "Link konnte nicht geöffnet werden.", "Impossibile aprire il link.",
+                "リンクを開けませんでした。", "링크를 열 수 없습니다.", "无法打开链接。", "Не удалось открыть ссылку.");
+
+            // PollingRateForm
+            Add("poll_title",
+                "Taxa de Relatório (MRR) · A4Tech G10-810FL", "Polling Rate (MRR) · A4Tech G10-810FL",
+                "Tasa de Sondeo (MRR) · A4Tech G10-810FL", "Polling Rate (MRR) · A4Tech G10-810FL",
+                "Polling Rate (MRR) · A4Tech G10-810FL", "Polling Rate (MRR) · A4Tech G10-810FL",
+                "ポーリングレート (MRR) · A4Tech G10-810FL", "폴링 레이트 (MRR) · A4Tech G10-810FL",
+                "轮询率 (MRR) · A4Tech G10-810FL", "Частота опроса (MRR) · A4Tech G10-810FL");
+            Add("poll_ref",
+                "Referência (G10 Multi-Mode)", "Reference (G10 Multi-Mode)", "Referencia (G10 Multi-Mode)",
+                "Référence (G10 Multi-Mode)", "Referenz (G10 Multi-Mode)", "Riferimento (G10 Multi-Mode)",
+                "リファレンス (G10 Multi-Mode)", "기준 (G10 Multi-Mode)", "参考标准 (G10 Multi-Mode)", "Справка (G10 Multi-Mode)");
+            Add("poll_ref_body",
+                "• 125 Hz  (8 ms / Escritório)\n• 250 Hz  (4 ms / Design de fotos)\n• 500 Hz  (2 ms / Jogos)",
+                "• 125 Hz  (8 ms / Office)\n• 250 Hz  (4 ms / Photo Design)\n• 500 Hz  (2 ms / Gaming)",
+                "• 125 Hz  (8 ms / Oficina)\n• 250 Hz  (4 ms / Diseño)\n• 500 Hz  (2 ms / Juegos)",
+                "• 125 Hz  (8 ms / Bureau)\n• 250 Hz  (4 ms / Design)\n• 500 Hz  (2 ms / Jeux)",
+                "• 125 Hz  (8 ms / Büro)\n• 250 Hz  (4 ms / Design)\n• 500 Hz  (2 ms / Gaming)",
+                "• 125 Hz  (8 ms / Ufficio)\n• 250 Hz  (4 ms / Design)\n• 500 Hz  (2 ms / Giochi)",
+                "• 125 Hz  (8 ms / オフィス)\n• 250 Hz  (4 ms / デザイン)\n• 500 Hz  (2 ms / ゲーム)",
+                "• 125 Hz  (8 ms / 사무용)\n• 250 Hz  (4 ms / 디자인)\n• 500 Hz  (2 ms / 게임)",
+                "• 125 Hz  (8 ms / 办公)\n• 250 Hz  (4 ms / 设计)\n• 500 Hz  (2 ms / 游戏)",
+                "• 125 Гц  (8 мс / Офис)\n• 250 Гц  (4 мс / Дизайн)\n• 500 Гц  (2 мс / Игры)");
+            Add("poll_wait",
+                "Mova o mouse para medir...", "Move the mouse to measure...", "Mueve el ratón para medir...",
+                "Bougez la souris pour mesurer...", "Maus bewegen zum Messen...", "Muovi il mouse per misurare...",
+                "マウスを動かして計測...", "측정하려면 마우스를 움직이세요...", "移动鼠标以开始测量...", "Двигайте мышью для измерения...");
+            Add("poll_list",
+                "Lista (últimas 5)", "History (last 5)", "Lista (últimas 5)", "Historique (5 dernières)",
+                "Verlauf (letzte 5)", "Cronologia (ultime 5)", "履歴 (直近5件)", "목록 (최근 5회)", "历史记录 (最近 5 次)", "Список (последние 5)");
+            Add("poll_avg",
+                "Taxa Média: {0} Hz", "Average Rate: {0} Hz", "Tasa Media: {0} Hz", "Taux Moyen : {0} Hz",
+                "Durchschnitt: {0} Hz", "Media: {0} Hz", "平均レート: {0} Hz", "평균 속도: {0} Hz", "平均速率: {0} Hz", "Средняя частота: {0} Гц");
+            Add("poll_note",
+                "Leitura real via Windows Raw Input (WM_INPUT). Trocar a taxa gravada no receptor requer o protocolo USB de gravação.",
+                "Real-time measurement via Windows Raw Input (WM_INPUT). Changing the receiver's hardware rate requires its USB write protocol.",
+                "Lectura real vía Windows Raw Input (WM_INPUT). Cambiar la tasa del receptor requiere su protocolo USB de escritura.",
+                "Mesure réelle via Windows Raw Input (WM_INPUT). Modifier la fréquence du récepteur nécessite son protocole USB.",
+                "Echtzeitmessung via Windows Raw Input (WM_INPUT). Ändern der Empfängerrate erfordert das USB-Schreibprotokoll.",
+                "Misurazione reale via Windows Raw Input (WM_INPUT). Cambiare la frequenza sul ricevitore richiede il protocollo USB.",
+                "Windows Raw Input (WM_INPUT) による実測値です。レシーバー側の周波数変更には USB 書込プロトコルが必要です。",
+                "Windows Raw Input(WM_INPUT) 실시간 측정입니다. 수신기 자체 주파수를 변경하려면 USB 쓰기 프로토콜이 필요합니다.",
+                "通过 Windows Raw Input (WM_INPUT) 实时读取。更改接收器硬件轮询率需要其专用 USB 写入协议。",
+                "Измерение через Windows Raw Input (WM_INPUT). Смена частоты приемника требует протокола записи USB.");
+            Add("poll_band_500", "Faixa detectada: ~500 Hz (Jogos)", "Detected band: ~500 Hz (Gaming)", "Rango detectado: ~500 Hz (Juegos)",
+                "Plage détectée : ~500 Hz (Jeux)", "Erkannter Bereich: ~500 Hz (Gaming)", "Banda rilevata: ~500 Hz (Giochi)",
+                "検出帯域: ~500 Hz (ゲーム)", "감지된 대역: ~500 Hz (게임)", "检测到频段: ~500 Hz (游戏)", "Диапазон: ~500 Гц (Игры)");
+            Add("poll_band_250", "Faixa detectada: ~250 Hz (Design)", "Detected band: ~250 Hz (Design)", "Rango detectado: ~250 Hz (Diseño)",
+                "Plage détectée : ~250 Hz (Design)", "Erkannter Bereich: ~250 Hz (Design)", "Banda rilevata: ~250 Hz (Design)",
+                "検出帯域: ~250 Hz (デザイン)", "감지된 대역: ~250 Hz (디자인)", "检测到频段: ~250 Hz (设计)", "Диапазон: ~250 Гц (Дизайн)");
+            Add("poll_band_125", "Faixa detectada: ~125 Hz (Escritório)", "Detected band: ~125 Hz (Office)", "Rango detectado: ~125 Hz (Oficina)",
+                "Plage détectée : ~125 Hz (Bureau)", "Erkannter Bereich: ~125 Hz (Büro)", "Banda rilevata: ~125 Hz (Ufficio)",
+                "検出帯域: ~125 Hz (オフィス)", "감지된 대역: ~125 Hz (사무용)", "检测到频段: ~125 Hz (办公)", "Диапазон: ~125 Гц (Офис)");
+
+            // LogForm & Log Events
+            Add("log_title",
+                "Log em tempo real · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Real-Time Log · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Registro en Vivo · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Journal en Direct · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Echtzeit-Log · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Log in tempo reale · A4Tech G10-810FL · v" + Program.AppVersion,
+                "リアルタイムログ · A4Tech G10-810FL · v" + Program.AppVersion,
+                "실시간 로그 · A4Tech G10-810FL · v" + Program.AppVersion,
+                "实时日志 · A4Tech G10-810FL · v" + Program.AppVersion,
+                "Лог реального времени · A4Tech G10-810FL · v" + Program.AppVersion);
+            Add("log_show_noise",
+                "Mostrar heartbeat / scroll raw", "Show heartbeat / raw scroll", "Mostrar heartbeat / scroll raw",
+                "Afficher heartbeat / scroll brut", "Heartbeat / Raw-Scroll zeigen", "Mostra heartbeat / scroll raw",
+                "ハートビート / 生スクロール表示", "하트비트 / 원시 스크롤 표시", "显示心跳 / 原始滚轮包", "Показать heartbeat / raw-скролл");
+            Add("log_show_move",
+                "Mostrar movimento", "Show movement", "Mostrar movimiento", "Afficher mouvements",
+                "Bewegung anzeigen", "Mostra movimento", "移動を表示", "이동 표시", "显示移动轨迹", "Показать движение");
+            Add("log_autoscroll",
+                "Auto-rolagem", "Auto-scroll", "Desplazamiento auto", "Défilement auto",
+                "Auto-Scroll", "Scorrimento auto", "自動スクロール", "자동 스크롤", "自动滚动", "Автопрокрутка");
+            Add("log_copy",
+                "Copiar Tudo", "Copy All", "Copiar todo", "Tout copier", "Alles kopieren", "Copia tutto", "すべてコピー", "전체 복사", "复制全部", "Копировать все");
+            Add("log_started",
+                "Log iniciado — aperte qualquer botão do A4Tech G10-810FL para ver os parâmetros.",
+                "Log started — press any button on the A4Tech G10-810FL to inspect events.",
+                "Registro iniciado — pulsa cualquier botón del A4Tech G10-810FL para ver los eventos.",
+                "Journal démarré — appuyez sur un bouton du A4Tech G10-810FL pour voir les événements.",
+                "Log gestartet — drücken Sie eine Taste an der A4Tech G10-810FL.",
+                "Log avviato — premi qualsiasi tasto dell'A4Tech G10-810FL per vedere i parametri.",
+                "ログ開始 — A4Tech G10-810FL のいずれかのボタンを押すとイベントが表示されます。",
+                "로그 시작됨 — A4Tech G10-810FL의 아무 버튼이나 눌러 이벤트를 확인하세요.",
+                "日志已启动 — 按下 A4Tech G10-810FL 任意按键即可查看参数。",
+                "Лог запущен — нажмите любую кнопку A4Tech G10-810FL для просмотра событий.");
+            Add("log_win_speed", "vel Windows", "Win speed", "vel Windows", "vit. Windows", "Win-Tempo", "vel. Windows", "Win速度", "Win 속도", "Win速度", "скор. Win");
+            Add("log_alt_esc_blocked", "Alt+Esc bloqueado", "Alt+Esc blocked", "Alt+Esc bloqueado", "Alt+Esc bloqué",
+                "Alt+Esc blockiert", "Alt+Esc bloccato", "Alt+Esc ブロック済み", "Alt+Esc 차단됨", "已拦截 Alt+Esc", "Alt+Esc заблокирован");
+            Add("log_win2_blocked", "win2.cn bloqueado", "win2.cn blocked", "win2.cn bloqueado", "win2.cn bloqué",
+                "win2.cn blockiert", "win2.cn bloccato", "win2.cn ブロック済み", "win2.cn 차단됨", "已拦截 win2.cn", "win2.cn заблокирован");
+
+            Add("bname_01", "Esquerdo", "Left", "Izquierdo", "Gauche", "Links", "Sinistro", "左", "왼쪽", "左键", "Левая");
+            Add("bname_02", "Direito", "Right", "Derecho", "Droit", "Rechts", "Destro", "右", "오른쪽", "右键", "Правая");
+            Add("bname_04", "Meio (Scroll)", "Middle (Scroll)", "Central (Scroll)", "Milieu (Molette)", "Mitte (Scrollrad)", "Centrale (Rotella)", "中 (スクロール)", "가운데 (스크롤)", "中键 (滚轮)", "Средняя (Колесо)");
+            Add("bname_08", "Lateral 1 (Voltar)", "Side 1 (Back)", "Lateral 1 (Atrás)", "Latéral 1 (Précédent)", "Seite 1 (Zurück)", "Laterale 1 (Indietro)", "サイド1 (戻る)", "측면 1 (뒤로)", "侧键1 (后退)", "Боковая 1 (Назад)");
+            Add("bname_10", "Lateral 2 (Avançar)", "Side 2 (Forward)", "Lateral 2 (Adelante)", "Latéral 2 (Suivant)", "Seite 2 (Vorwärts)", "Laterale 2 (Avanti)", "サイド2 (進む)", "측면 2 (앞으로)", "侧键2 (前进)", "Боковая 2 (Вперед)");
+            Add("bname_40", "Ao lado do scroll", "Next to scroll", "Junto al scroll", "Près molette", "Neben Scrollrad", "Accanto rotella", "スクロール横", "스크롤 옆", "滚轮旁", "Рядом с колесом");
+            Add("bname_80", "Abaixo do scroll", "Below scroll", "Bajo el scroll", "Sous molette", "Unter Scrollrad", "Sotto rotella", "スクロール下", "스크롤 아래", "滚轮下", "Под колесом");
+            Add("bname_unk", "Desconhecido", "Unknown", "Desconocido", "Inconnu", "Unbekannt", "Sconosciuto", "不明", "알 수 없음", "未知", "Неизвестно");
+        }
+
+        private static void Add(string key, string pt, string en, string es, string fr, string de, string it, string ja, string ko, string zh, string ru)
+        {
+            Table[key] = new[] { pt, en, es, fr, de, it, ja, ko, zh, ru };
+        }
+
+        public static string NormalizeCode(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return DetectSystemLanguage();
+            string s = raw.Trim();
+            foreach (var c in Codes)
+                if (c.Equals(s, StringComparison.OrdinalIgnoreCase)) return c;
+            string low = s.ToLowerInvariant();
+            if (low.StartsWith("pt")) return "pt-BR";
+            if (low.StartsWith("en")) return "en-US";
+            if (low.StartsWith("es")) return "es-ES";
+            if (low.StartsWith("fr")) return "fr-FR";
+            if (low.StartsWith("de")) return "de-DE";
+            if (low.StartsWith("it")) return "it-IT";
+            if (low.StartsWith("ja")) return "ja-JP";
+            if (low.StartsWith("ko")) return "ko-KR";
+            if (low.StartsWith("zh")) return "zh-CN";
+            if (low.StartsWith("ru")) return "ru-RU";
+            return "en-US";
+        }
+
+        public static string DetectSystemLanguage()
+        {
+            try
+            {
+                return NormalizeCode(System.Globalization.CultureInfo.CurrentUICulture.Name);
+            }
+            catch
+            {
+                return "pt-BR";
+            }
+        }
+
+        public static string T(string key)
+        {
+            string[] row;
+            if (!Table.TryGetValue(key, out row)) return key;
+            int idx = 0;
+            for (int i = 0; i < Codes.Length; i++)
+            {
+                if (Codes[i].Equals(CurrentCode, StringComparison.OrdinalIgnoreCase)) { idx = i; break; }
+            }
+            if (idx >= 0 && idx < row.Length && !string.IsNullOrEmpty(row[idx]))
+                return row[idx];
+            return row[0];
+        }
+
+        public static string F(string key, params object[] args)
+        {
+            return string.Format(T(key), args);
+        }
+
+        public static string GetActionLabel(string code, string fallback)
+        {
+            string key = "act_" + code;
+            if (Table.ContainsKey(key)) return T(key);
+            return fallback;
         }
     }
 
@@ -404,9 +1128,16 @@ namespace A4TechG10Remapper
     {
         private readonly NotifyIcon _tray;
         private readonly ToolStripMenuItem _titleItem;
+        private readonly ToolStripMenuItem _cfgItem;
+        private readonly ToolStripMenuItem _logItem;
+        private readonly ToolStripMenuItem _pollItem;
+        private readonly ToolStripMenuItem _reloadItem;
+        private readonly ToolStripMenuItem _dirItem;
         private readonly ToolStripMenuItem _pauseItem;
         private readonly ToolStripMenuItem _dpiOsdItem;
         private readonly ToolStripMenuItem _autoStartItem;
+        private readonly ToolStripMenuItem _hideItem;
+        private readonly ToolStripMenuItem _exitItem;
         private readonly Timer _presenceTimer;
         private DateTime _lastActivityUtc = DateTime.MinValue;
         private bool _mouseAppearsActive = false;
@@ -424,6 +1155,7 @@ namespace A4TechG10Remapper
         public RemapperContext(bool startHidden = false)
         {
             _config = ButtonConfig.Load(Program.ConfigPath);
+            I18n.CurrentCode = I18n.NormalizeCode(_config.Language);
             ApplyScrollLines(_config.ScrollLines);
 
             var menu = new ContextMenuStrip
@@ -433,29 +1165,37 @@ namespace A4TechG10Remapper
                 BackColor = DwmThemeHelper.SurfaceDark,
                 ForeColor = DwmThemeHelper.TextLight
             };
-            _titleItem = new ToolStripMenuItem("A4Tech G10-810FL (Aguardando sinal)") { Enabled = false, ForeColor = DwmThemeHelper.TextMuted };
+            _titleItem = new ToolStripMenuItem(I18n.T("tray_waiting")) { Enabled = false, ForeColor = DwmThemeHelper.TextMuted };
             menu.Items.Add(_titleItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Configurar Botões...", null, (s, e) => OpenSettings());
-            menu.Items.Add("Ver Log em tempo real...", null, (s, e) => OpenLog());
-            menu.Items.Add("Medidor de Polling Rate (Hz)...", null, (s, e) => OpenPollingRate());
-            menu.Items.Add("Recarregar config.ini", null, (s, e) => ReloadConfig());
-            menu.Items.Add("Abrir pasta do programa", null, (s, e) => Process.Start("explorer.exe", Program.BaseDir));
-            _pauseItem = new ToolStripMenuItem("Pausar remapeamento", null, (s, e) => TogglePause());
-            menu.Items.Add(_pauseItem);
-            _dpiOsdItem = new ToolStripMenuItem("Mostrar aviso de DPI/Vel", null, (s, e) => ToggleDpiOsd())
+            _cfgItem = new ToolStripMenuItem(I18n.T("tray_cfg_buttons"), null, (s, e) => OpenSettings());
+            _logItem = new ToolStripMenuItem(I18n.T("tray_open_log"), null, (s, e) => OpenLog());
+            _pollItem = new ToolStripMenuItem(I18n.T("tray_polling"), null, (s, e) => OpenPollingRate());
+            _reloadItem = new ToolStripMenuItem(I18n.T("tray_reload"), null, (s, e) => ReloadConfig());
+            _dirItem = new ToolStripMenuItem(I18n.T("tray_open_dir"), null, (s, e) => Process.Start("explorer.exe", Program.BaseDir));
+            _pauseItem = new ToolStripMenuItem(I18n.T("tray_pause"), null, (s, e) => TogglePause());
+            _dpiOsdItem = new ToolStripMenuItem(I18n.T("tray_dpi_osd"), null, (s, e) => ToggleDpiOsd())
             {
                 Checked = _config.ShowDpiOsd
             };
-            menu.Items.Add(_dpiOsdItem);
-            _autoStartItem = new ToolStripMenuItem("Iniciar com o Windows", null, (s, e) => ToggleAutoStart())
+            _autoStartItem = new ToolStripMenuItem(I18n.T("tray_autostart"), null, (s, e) => ToggleAutoStart())
             {
                 Checked = AutoStartHelper.IsEnabled()
             };
+            _hideItem = new ToolStripMenuItem(I18n.T("tray_hide"), null, (s, e) => HideTrayNow());
+            _exitItem = new ToolStripMenuItem(I18n.T("tray_exit"), null, (s, e) => ExitThread());
+
+            menu.Items.Add(_cfgItem);
+            menu.Items.Add(_logItem);
+            menu.Items.Add(_pollItem);
+            menu.Items.Add(_reloadItem);
+            menu.Items.Add(_dirItem);
+            menu.Items.Add(_pauseItem);
+            menu.Items.Add(_dpiOsdItem);
             menu.Items.Add(_autoStartItem);
-            menu.Items.Add("Ocultar ícone da bandeja", null, (s, e) => HideTrayNow());
+            menu.Items.Add(_hideItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Sair", null, (s, e) => ExitThread());
+            menu.Items.Add(_exitItem);
 
             _tray = new NotifyIcon
             {
@@ -499,9 +1239,9 @@ namespace A4TechG10Remapper
             if (!_config.HideTrayIcon)
             {
                 if (_inputForm.HasTargetDevice)
-                    Notify("A4Tech G10-810FL conectado! Clique duas vezes no ícone para configurar os botões.", ToolTipIcon.Info);
+                    Notify(I18n.T("notify_connected"), ToolTipIcon.Info);
                 else
-                    Notify("Receptor A4Tech G10-810FL não encontrado. Conecte o USB e reinicie o programa.", ToolTipIcon.Warning);
+                    Notify(I18n.T("notify_not_found"), ToolTipIcon.Warning);
             }
         }
 
@@ -593,17 +1333,45 @@ namespace A4TechG10Remapper
             }
             _settingsForm = new SettingsForm(_config, saved =>
             {
+                bool langChanged = !string.Equals(_config.Language, saved.Language, StringComparison.OrdinalIgnoreCase);
                 _config = saved;
+                I18n.CurrentCode = I18n.NormalizeCode(_config.Language);
                 _config.Save(Program.ConfigPath);
                 ApplyScrollLines(_config.ScrollLines);
                 _tray.Visible = !_config.HideTrayIcon;
                 _dpiOsdItem.Checked = _config.ShowDpiOsd;
-                Notify("Configuração salva e aplicada!", ToolTipIcon.Info);
-            }, () => ExitThread(), () => OpenLog(), () => OpenPollingRate());
+                if (langChanged)
+                    RefreshAllUiLanguages();
+                else
+                    Notify(I18n.T("notify_saved"), ToolTipIcon.Info);
+            }, () => ExitThread(), () => OpenLog(), () => OpenPollingRate(), langCode =>
+            {
+                I18n.CurrentCode = I18n.NormalizeCode(langCode);
+                _config.Language = I18n.CurrentCode;
+                _config.Save(Program.ConfigPath);
+                RefreshAllUiLanguages();
+            });
             _settingsForm.Show();
             _settingsForm.BringToFront();
             _settingsForm.Activate();
             NativeMethods.SetForegroundWindow(_settingsForm.Handle);
+        }
+
+        public void RefreshAllUiLanguages()
+        {
+            _cfgItem.Text = I18n.T("tray_cfg_buttons");
+            _logItem.Text = I18n.T("tray_open_log");
+            _pollItem.Text = I18n.T("tray_polling");
+            _reloadItem.Text = I18n.T("tray_reload");
+            _dirItem.Text = I18n.T("tray_open_dir");
+            _pauseItem.Text = _paused ? I18n.T("tray_resume") : I18n.T("tray_pause");
+            _dpiOsdItem.Text = I18n.T("tray_dpi_osd");
+            _autoStartItem.Text = I18n.T("tray_autostart");
+            _hideItem.Text = I18n.T("tray_hide");
+            _exitItem.Text = I18n.T("tray_exit");
+            RefreshPresenceStatus();
+            if (_logForm != null && !_logForm.IsDisposed) _logForm.ApplyLanguage();
+            if (_pollingForm != null && !_pollingForm.IsDisposed) _pollingForm.ApplyLanguage();
         }
 
         public void OpenLog()
@@ -618,7 +1386,7 @@ namespace A4TechG10Remapper
             _logForm = new LogForm();
             DockLogBesideSettings();
             _logForm.Show();
-            _logForm.AppendLine("Log iniciado — aperte qualquer botão do A4Tech G10-810FL para ver os parâmetros.", Color.DeepSkyBlue, false);
+            _logForm.AppendLine(I18n.T("log_started"), Color.DeepSkyBlue, false);
         }
 
         private void DockLogBesideSettings()
@@ -693,10 +1461,14 @@ namespace A4TechG10Remapper
         public void ReloadConfig()
         {
             _config = ButtonConfig.Load(Program.ConfigPath);
+            I18n.CurrentCode = I18n.NormalizeCode(_config.Language);
             ApplyScrollLines(_config.ScrollLines);
             _tray.Visible = !_config.HideTrayIcon;
             _dpiOsdItem.Checked = _config.ShowDpiOsd;
-            Notify("config.ini recarregado.", ToolTipIcon.Info);
+            RefreshAllUiLanguages();
+            if (_settingsForm != null && !_settingsForm.IsDisposed)
+                _settingsForm.ApplyLanguage();
+            Notify(I18n.T("notify_reloaded"), ToolTipIcon.Info);
         }
 
         public void MarkMouseActivity()
@@ -713,27 +1485,27 @@ namespace A4TechG10Remapper
         {
             if (!_inputForm.HasTargetDevice)
             {
-                _titleItem.Text = "A4Tech G10-810FL (Receptor desconectado)";
-                _tray.Text = "A4Tech G10-810FL (Desconectado)";
+                _titleItem.Text = I18n.T("status_disconnected");
+                _tray.Text = I18n.T("tray_disconnected");
                 return;
             }
             if (_paused)
             {
-                _titleItem.Text = "A4Tech G10-810FL (Pausado)";
-                _tray.Text = "A4Tech G10-810FL (Pausado)";
+                _titleItem.Text = I18n.T("status_paused");
+                _tray.Text = I18n.T("status_paused");
                 return;
             }
             bool active = (_lastActivityUtc != DateTime.MinValue) && ((DateTime.UtcNow - _lastActivityUtc).TotalSeconds < 4.0);
             _mouseAppearsActive = active;
-            _titleItem.Text = active ? "A4Tech G10-810FL Ativo" : "A4Tech G10-810FL (Em repouso / Desligado)";
-            _tray.Text = active ? "A4Tech G10-810FL Ativo" : "A4Tech G10-810FL (Em repouso)";
+            _titleItem.Text = active ? I18n.T("status_active") : I18n.T("status_idle");
+            _tray.Text = active ? I18n.T("status_active") : I18n.T("tray_idle");
         }
 
         private void TogglePause()
         {
             _paused = !_paused;
             _pauseItem.Checked = _paused;
-            _pauseItem.Text = _paused ? "Retomar remapeamento" : "Pausar remapeamento";
+            _pauseItem.Text = _paused ? I18n.T("tray_resume") : I18n.T("tray_pause");
             _tray.Icon = CreateTrayIcon(_paused);
             RefreshPresenceStatus();
         }
@@ -1259,7 +2031,7 @@ namespace A4TechG10Remapper
                                 NativeMethods.keybd_event(0x12, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
                                 System.Threading.Thread.Sleep(4);
                             }
-                            _ctx.LogEvent(string.Format("DOWN [0x04] {0} -> MIDDLE_CLICK [Alt+Esc bloqueado] | raw: {1}", ButtonLabel(0x04), hex), Color.Cyan, false);
+                            _ctx.LogEvent(string.Format("DOWN [0x04] {0} -> MIDDLE_CLICK [{2}] | raw: {1}", ButtonLabel(0x04), hex, I18n.T("log_alt_esc_blocked")), Color.Cyan, false);
                             // Only inject if A4Tech MI_01 is NOT already emitting native middle-click
                             if ((nowMs - _lastNativeMidDownMs) >= 150)
                             {
@@ -1333,14 +2105,14 @@ namespace A4TechG10Remapper
         {
             switch (mask)
             {
-                case 0x01: return "Esquerdo";
-                case 0x02: return "Direito";
-                case 0x04: return "Meio (Scroll)";
-                case 0x08: return "Lateral 1 (Voltar)";
-                case 0x10: return "Lateral 2 (Avançar)";
-                case 0x40: return "Ao lado do scroll";
-                case 0x80: return "Abaixo do scroll";
-                default: return "Desconhecido";
+                case 0x01: return I18n.T("bname_01");
+                case 0x02: return I18n.T("bname_02");
+                case 0x04: return I18n.T("bname_04");
+                case 0x08: return I18n.T("bname_08");
+                case 0x10: return I18n.T("bname_10");
+                case 0x40: return I18n.T("bname_40");
+                case 0x80: return I18n.T("bname_80");
+                default: return I18n.T("bname_unk");
             }
         }
 
@@ -1362,8 +2134,8 @@ namespace A4TechG10Remapper
                 : action;
             string rawPart = string.IsNullOrEmpty(hex) ? "" : (" | raw: " + hex);
             _ctx.LogEvent(
-                string.Format("DOWN [0x40] {1} -> {2} [{0}, win2.cn bloqueado]{3}",
-                    source, ButtonLabel(0x40), effectiveAction, rawPart),
+                string.Format("DOWN [0x40] {1} -> {2} [{0}, {4}]{3}",
+                    source, ButtonLabel(0x40), effectiveAction, rawPart, I18n.T("log_win2_blocked")),
                 Color.Cyan,
                 false);
 
@@ -1706,7 +2478,7 @@ namespace A4TechG10Remapper
             NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETMOUSESPEED, 0, new IntPtr(speed), NativeMethods.SPIF_SENDCHANGE);
             ctx.ShowSpeedOsd(speed);
             int dpi = ButtonConfig.SpeedToDpi(speed);
-            ctx.LogEvent(string.Format("DPI (X={0}, Y={0}) [vel Windows: {1}/20]", dpi, speed), Color.Orange, false);
+            ctx.LogEvent(string.Format("DPI (X={0}, Y={0}) [{1}: {2}/20]", dpi, I18n.T("log_win_speed"), speed), Color.Orange, false);
         }
 
         private static void ChangeMouseSpeed(RemapperContext ctx, int delta)
@@ -2047,6 +2819,7 @@ namespace A4TechG10Remapper
 
             var lbl = new Label
             {
+                Name = "TitleBarLabel",
                 Text = title,
                 ForeColor = TextLight,
                 Font = new Font("Segoe UI", 9.6f, FontStyle.Regular),
@@ -2317,7 +3090,7 @@ namespace A4TechG10Remapper
                 var itemPreset = _items[itemIdx] as ActionPreset;
                 bool isOriginDefault = (itemPreset != null && !string.IsNullOrEmpty(_highlightCode) &&
                     itemPreset.Code.Equals(_highlightCode, StringComparison.OrdinalIgnoreCase));
-                bool isCustom = _forceOrange || itemText.StartsWith("Personalizado:", StringComparison.OrdinalIgnoreCase);
+                bool isCustom = _forceOrange || (itemPreset != null && itemPreset.IsCustom);
                 Color itemColor = hovered ? Color.White : (isCustom ? Color.FromArgb(245, 130, 32) : (isOriginDefault ? DwmThemeHelper.AccentBlue : DwmThemeHelper.TextLight));
 
                 Rectangle txtRect = new Rectangle(rowRect.X + 8, rowRect.Y, Math.Max(1, rowRect.Width - 12), rowRect.Height);
@@ -2447,7 +3220,7 @@ namespace A4TechG10Remapper
             var selPreset = SelectedItem as ActionPreset;
             bool isOriginDefault = (selPreset != null && !string.IsNullOrEmpty(HighlightCode) &&
                 selPreset.Code.Equals(HighlightCode, StringComparison.OrdinalIgnoreCase));
-            bool isCustom = ForceOrange || text.StartsWith("Personalizado:", StringComparison.OrdinalIgnoreCase);
+            bool isCustom = ForceOrange || (selPreset != null && selPreset.IsCustom);
             Color textColor = isCustom ? Color.FromArgb(245, 130, 32) : (isOriginDefault ? DwmThemeHelper.AccentBlue : DwmThemeHelper.TextLight);
             Rectangle txtRect = new Rectangle(10, 0, Math.Max(1, Width - 32), Height);
             TextRenderer.DrawText(g, text, Font, txtRect, textColor,
@@ -2509,7 +3282,7 @@ namespace A4TechG10Remapper
 
     internal class RoundedKeyBox : Control
     {
-        private string _displayText = "Clique aqui e pressione...";
+        private string _displayText = I18n.T("rec_prompt");
         private bool _hasValue = false;
         private bool _recording = false;
 
@@ -2525,7 +3298,7 @@ namespace A4TechG10Remapper
 
         public void SetState(string text, bool hasValue, bool recording)
         {
-            _displayText = string.IsNullOrEmpty(text) ? "Clique aqui e pressione..." : text;
+            _displayText = string.IsNullOrEmpty(text) ? I18n.T("rec_prompt") : text;
             _hasValue = hasValue;
             _recording = recording;
             Invalidate();
@@ -2550,6 +3323,386 @@ namespace A4TechG10Remapper
             TextRenderer.DrawText(g, _displayText, f, txtRect, fg,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (_hasValue) f.Dispose();
+        }
+    }
+
+    internal class LanguagePopup : Form
+    {
+        private readonly LanguageOption[] _options;
+        private readonly string _activeCode;
+        private int _hoverIndex;
+        private readonly int _rowHeight = 28;
+        private readonly Action<LanguageOption> _onSelect;
+        private readonly Font _fontNormal = new Font("Segoe UI", 9.2f, FontStyle.Regular);
+        private readonly Font _fontBold = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+
+        public LanguagePopup(LanguageOption[] options, string activeCode, Point rightBottomScreen, Action<LanguageOption> onSelect)
+        {
+            _options = options;
+            _activeCode = activeCode;
+            _onSelect = onSelect;
+            _hoverIndex = 0;
+            for (int i = 0; i < _options.Length; i++)
+            {
+                if (_options[i].Code.Equals(_activeCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    _hoverIndex = i;
+                    break;
+                }
+            }
+
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(18, 23, 31);
+            StartPosition = FormStartPosition.Manual;
+
+            int w = 176;
+            int h = _options.Length * _rowHeight + 10;
+            Size = new Size(w, h);
+
+            var area = Screen.FromPoint(rightBottomScreen).WorkingArea;
+            int px = rightBottomScreen.X - w;
+            int py = rightBottomScreen.Y;
+            if (px < area.Left) px = area.Left + 4;
+            if (px + w > area.Right) px = area.Right - w - 4;
+            if (py + h > area.Bottom) py = Math.Max(area.Top, rightBottomScreen.Y - h - 34);
+            Location = new Point(px, py);
+
+            HandleCreated += (s, e) => DwmThemeHelper.RoundControl(this, 10);
+            Deactivate += (s, e) => { try { Close(); } catch { } };
+            KeyPreview = true;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Down && _hoverIndex < _options.Length - 1)
+            {
+                _hoverIndex++;
+                Invalidate();
+                return true;
+            }
+            if (keyData == Keys.Up && _hoverIndex > 0)
+            {
+                _hoverIndex--;
+                Invalidate();
+                return true;
+            }
+            if (keyData == Keys.Enter && _hoverIndex >= 0 && _hoverIndex < _options.Length)
+            {
+                var opt = _options[_hoverIndex];
+                Close();
+                _onSelect(opt);
+                return true;
+            }
+            if (keyData == Keys.Escape)
+            {
+                Close();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int idx = (e.Y - 5) / _rowHeight;
+            if (idx >= 0 && idx < _options.Length && idx != _hoverIndex)
+            {
+                _hoverIndex = idx;
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            int idx = (e.Y - 5) / _rowHeight;
+            if (idx >= 0 && idx < _options.Length && e.Button == MouseButtons.Left)
+            {
+                var opt = _options[idx];
+                Close();
+                _onSelect(opt);
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+            for (int i = 0; i < _options.Length; i++)
+            {
+                var opt = _options[i];
+                bool isActive = opt.Code.Equals(_activeCode, StringComparison.OrdinalIgnoreCase);
+                bool isHover = (i == _hoverIndex);
+                Rectangle rowRect = new Rectangle(5, 5 + i * _rowHeight, Width - 10, _rowHeight - 2);
+
+                if (isActive || isHover)
+                {
+                    Color fill = isActive ? Color.FromArgb(26, 40, 52) : Color.FromArgb(32, 42, 56);
+                    using (var path = DwmThemeHelper.CreateRoundRectPath(rowRect, 6))
+                    using (var b = new SolidBrush(fill))
+                        g.FillPath(b, path);
+                }
+
+                if (isActive)
+                {
+                    int cx = rowRect.X + 11;
+                    int cy = rowRect.Y + rowRect.Height / 2;
+                    using (var pen = new Pen(DwmThemeHelper.AccentBlue, 2.0f))
+                    {
+                        pen.StartCap = System.Drawing.Drawing2D.LineCap.Round;
+                        pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                        pen.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+                        g.DrawLines(pen, new[]
+                        {
+                            new Point(cx - 4, cy),
+                            new Point(cx - 1, cy + 3),
+                            new Point(cx + 5, cy - 4)
+                        });
+                    }
+                }
+
+                Rectangle txtRect = new Rectangle(rowRect.X + 26, rowRect.Y, Math.Max(1, rowRect.Width - 30), rowRect.Height);
+                TextRenderer.DrawText(g, opt.Name, isActive ? _fontBold : _fontNormal, txtRect,
+                    isActive ? DwmThemeHelper.AccentBlue : DwmThemeHelper.TextLight,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
+
+            using (var borderPen = new Pen(DwmThemeHelper.BorderDark, 1f))
+            using (var borderPath = DwmThemeHelper.CreateRoundRectPath(new Rectangle(0, 0, Width - 1, Height - 1), 8))
+                g.DrawPath(borderPen, borderPath);
+        }
+    }
+
+    internal class LanguagePickerButton : Control
+    {
+        private bool _hover = false;
+        private string _currentCode = "pt-BR";
+        private readonly Font _font = new Font("Segoe UI", 8.6f, FontStyle.Bold);
+        public event EventHandler<string> LanguageChanged;
+
+        public LanguagePickerButton(string initialCode)
+        {
+            _currentCode = I18n.NormalizeCode(initialCode);
+            DoubleBuffered = true;
+            Size = new Size(76, 28);
+            Cursor = Cursors.Hand;
+            TabStop = true;
+        }
+
+        public void SetCode(string code)
+        {
+            _currentCode = I18n.NormalizeCode(code);
+            Invalidate();
+        }
+
+        private LanguageOption FindCurrent()
+        {
+            foreach (var opt in I18n.Supported)
+                if (opt.Code.Equals(_currentCode, StringComparison.OrdinalIgnoreCase))
+                    return opt;
+            return I18n.Supported[0];
+        }
+
+        private void OpenMenu()
+        {
+            Point anchor = PointToScreen(new Point(Width, Height + 4));
+            var popup = new LanguagePopup(I18n.Supported, _currentCode, anchor, opt =>
+            {
+                if (!opt.Code.Equals(_currentCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    _currentCode = opt.Code;
+                    Invalidate();
+                    if (LanguageChanged != null) LanguageChanged(this, opt.Code);
+                }
+            });
+            popup.Show();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                Focus();
+                OpenMenu();
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space || e.KeyCode == Keys.Down)
+            {
+                OpenMenu();
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            Color bg = _hover ? Color.FromArgb(46, 58, 76) : Color.FromArgb(35, 44, 58);
+            Color border = (_hover || Focused) ? DwmThemeHelper.TealPrimary : DwmThemeHelper.BorderDark;
+
+            using (var path = DwmThemeHelper.CreateRoundRectPath(rect, 7))
+            {
+                using (var b = new SolidBrush(bg)) g.FillPath(b, path);
+                using (var p = new Pen(border, 1f)) g.DrawPath(p, path);
+            }
+
+            string shortTxt = FindCurrent().ShortCode;
+            Rectangle txtRect = new Rectangle(8, 0, Math.Max(1, Width - 24), Height);
+            TextRenderer.DrawText(g, shortTxt, _font, txtRect, DwmThemeHelper.TextLight,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            // Small downward triangle matching reference UI
+            int ax = Width - 15;
+            int ay = Height / 2 - 2;
+            using (var tb = new SolidBrush(DwmThemeHelper.TextLight))
+            {
+                g.FillPolygon(tb, new[]
+                {
+                    new Point(ax, ay),
+                    new Point(ax + 7, ay),
+                    new Point(ax + 3, ay + 5)
+                });
+            }
+        }
+    }
+
+    internal class AboutLinkButton : Control
+    {
+        public string LabelText;
+        public string Url;
+        public string TooltipKey;
+        private readonly string _kind;
+        private bool _hover = false;
+        private readonly Font _font = new Font("Segoe UI", 9.2f, FontStyle.Regular);
+
+        public AboutLinkButton(string kind, string labelText, string url, string tooltipKey)
+        {
+            _kind = kind;
+            LabelText = labelText;
+            Url = url;
+            TooltipKey = tooltipKey;
+            DoubleBuffered = true;
+            Size = new Size(112, 34);
+            Cursor = Cursors.Hand;
+            Margin = new Padding(0, 0, 8, 0);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
+                }
+                catch
+                {
+                    MessageBox.Show(I18n.T("link_open_error"), "A4Tech G10-810FL", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            base.OnMouseClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            Color bg = _hover ? Color.FromArgb(29, 46, 56) : DwmThemeHelper.InputDark;
+            Color border = _hover ? DwmThemeHelper.AccentBlue : Color.FromArgb(46, 62, 74);
+
+            using (var path = DwmThemeHelper.CreateRoundRectPath(rect, 8))
+            {
+                using (var b = new SolidBrush(bg)) g.FillPath(b, path);
+                using (var p = new Pen(border, 1f)) g.DrawPath(p, path);
+            }
+
+            int ix = 13;
+            int iy = (Height - 16) / 2;
+            using (var pen = new Pen(DwmThemeHelper.AccentBlue, 1.45f))
+            {
+                pen.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+                pen.StartCap = System.Drawing.Drawing2D.LineCap.Round;
+                pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+
+                if (_kind == "GitHub")
+                {
+                    g.DrawRectangle(pen, ix + 1, iy + 2, 7, 12);
+                    g.DrawRectangle(pen, ix + 8, iy + 2, 7, 12);
+                    g.DrawLine(pen, ix + 3, iy + 5, ix + 6, iy + 5);
+                    g.DrawLine(pen, ix + 3, iy + 8, ix + 6, iy + 8);
+                    g.DrawLine(pen, ix + 3, iy + 11, ix + 6, iy + 11);
+                    g.DrawLine(pen, ix + 10, iy + 5, ix + 13, iy + 5);
+                    g.DrawLine(pen, ix + 10, iy + 8, ix + 13, iy + 8);
+                    g.DrawLine(pen, ix + 10, iy + 11, ix + 13, iy + 11);
+                }
+                else if (_kind == "YouTube")
+                {
+                    using (var yp = DwmThemeHelper.CreateRoundRectPath(new Rectangle(ix, iy + 2, 17, 12), 3))
+                        g.DrawPath(pen, yp);
+                    g.DrawPolygon(pen, new[]
+                    {
+                        new Point(ix + 7, iy + 5),
+                        new Point(ix + 12, iy + 8),
+                        new Point(ix + 7, iy + 11)
+                    });
+                }
+                else if (_kind == "Discord")
+                {
+                    g.DrawLines(pen, new[]
+                    {
+                        new Point(ix + 5, iy + 3),
+                        new Point(ix + 12, iy + 3),
+                        new Point(ix + 16, iy + 12),
+                        new Point(ix + 13, iy + 14),
+                        new Point(ix + 11, iy + 12),
+                        new Point(ix + 6, iy + 12),
+                        new Point(ix + 4, iy + 14),
+                        new Point(ix + 1, iy + 12),
+                        new Point(ix + 5, iy + 3)
+                    });
+                    g.DrawEllipse(pen, ix + 5, iy + 7, 2, 2);
+                    g.DrawEllipse(pen, ix + 10, iy + 7, 2, 2);
+                }
+                else // Ko-fi
+                {
+                    g.DrawLines(pen, new[]
+                    {
+                        new Point(ix + 2, iy + 4),
+                        new Point(ix + 13, iy + 4),
+                        new Point(ix + 13, iy + 11),
+                        new Point(ix + 11, iy + 13),
+                        new Point(ix + 4, iy + 13),
+                        new Point(ix + 2, iy + 11),
+                        new Point(ix + 2, iy + 4)
+                    });
+                    g.DrawArc(pen, ix + 11, iy + 5, 5, 5, 270, 180);
+                    g.DrawLine(pen, ix + 1, iy + 15, ix + 14, iy + 15);
+                    g.DrawLine(pen, ix + 6, iy + 8, ix + 8, iy + 10);
+                    g.DrawLine(pen, ix + 8, iy + 10, ix + 10, iy + 8);
+                }
+            }
+
+            Rectangle txtRect = new Rectangle(35, 0, Math.Max(1, Width - 42), Height);
+            TextRenderer.DrawText(g, LabelText, _font, txtRect, DwmThemeHelper.TextLight,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -3051,12 +4204,23 @@ namespace A4TechG10Remapper
         private readonly Label _lblSaved;
         private readonly Timer _savedFadeTimer;
         private readonly Action<ButtonConfig> _onSave;
+        private readonly Action<string> _onLanguageChanged;
+        private readonly Action _applyLanguageAction;
         private bool _loading = true;
         private KeyRecorderFilter _keyRecorderFilter = null;
+        private string _currentLang;
 
-        public SettingsForm(ButtonConfig current, Action<ButtonConfig> onSave, Action onExit, Action onOpenLog, Action onOpenPolling)
+        public void ApplyLanguage()
+        {
+            if (_applyLanguageAction != null) _applyLanguageAction();
+        }
+
+        public SettingsForm(ButtonConfig current, Action<ButtonConfig> onSave, Action onExit, Action onOpenLog, Action onOpenPolling, Action<string> onLanguageChanged)
         {
             _onSave = onSave;
+            _onLanguageChanged = onLanguageChanged;
+            _currentLang = I18n.NormalizeCode(current.Language);
+            I18n.CurrentCode = _currentLang;
 
             Text = "A4Tech G10-810FL Remapper v" + Program.AppVersion;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -3094,7 +4258,7 @@ namespace A4TechG10Remapper
             _savedFadeTimer.Tick += (s, e) =>
             {
                 _savedFadeTimer.Stop();
-                _lblSaved.Text = "As alterações são aplicadas automaticamente";
+                _lblSaved.Text = I18n.T("status_auto");
                 _lblSaved.ForeColor = DwmThemeHelper.TextMuted;
             };
 
@@ -3108,22 +4272,49 @@ namespace A4TechG10Remapper
                 Padding = new Padding(14, 4, 14, 12),
                 BackColor = DwmThemeHelper.BgDark
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42f)); // pill tab bar
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42f)); // pill tab bar + language picker
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // active page
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f)); // bottom bar
             Controls.Add(root);
             Controls.Add(titleBar);
 
-            // ---------------- CUSTOM PILL TAB BAR (ZERO WHITE STRIP!) ----------------
+            // ---------------- CUSTOM PILL TAB BAR + TOP-RIGHT LANGUAGE PICKER ----------------
+            var tabBarRow = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = DwmThemeHelper.BgDark,
+                Margin = new Padding(0)
+            };
+
             var tabHeader = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = DwmThemeHelper.BgDark,
-                Padding = new Padding(0, 4, 0, 4)
+                Padding = new Padding(0, 4, 0, 4),
+                Margin = new Padding(0)
             };
-            root.Controls.Add(tabHeader, 0, 0);
+
+            var langHost = new Panel
+            {
+                Dock = DockStyle.Right,
+                Width = 84,
+                BackColor = DwmThemeHelper.BgDark,
+                Margin = new Padding(0)
+            };
+
+            var langPicker = new LanguagePickerButton(_currentLang)
+            {
+                Size = new Size(76, 30),
+                Location = new Point(8, 4)
+            };
+            langHost.Controls.Add(langPicker);
+
+            // In WinForms docking is resolved in reverse Z-order: Fill added first so Right reserves its width
+            tabBarRow.Controls.Add(tabHeader);
+            tabBarRow.Controls.Add(langHost);
+            root.Controls.Add(tabBarRow, 0, 0);
 
             var pageHost = new Panel
             {
@@ -3141,8 +4332,8 @@ namespace A4TechG10Remapper
 
             Panel[] pages = { tabButtons, tabWin, tabAbout };
             Control[] pageContents = new Control[3];
-            string[] tabNames = { "Botões do Mouse", "Mouse / Windows", "Sobre / Dicas" };
-            var tabBtns = new Button[tabNames.Length];
+            string[] tabKeys = { "tab_buttons", "tab_win", "tab_about" };
+            var tabBtns = new Button[tabKeys.Length];
 
             fitHeightToTab = idx =>
             {
@@ -3155,6 +4346,7 @@ namespace A4TechG10Remapper
                 int chromeH = 40 + 42 + 46 + 16; // titleBar + tabHeader + bottomBar + root Padding(top+bottom)
                 int totalH = chromeH + pg.Padding.Vertical + contentH + 6;
                 int maxH = Screen.FromControl(this).WorkingArea.Height - 40;
+                pg.AutoScroll = (totalH > maxH);
                 if (totalH > maxH) totalH = maxH;
                 if (totalH < 440) totalH = 440;
                 if (Math.Abs(Height - totalH) > 2)
@@ -3181,14 +4373,14 @@ namespace A4TechG10Remapper
                 ClearAllComboSelections();
             };
 
-            for (int i = 0; i < tabNames.Length; i++)
+            for (int i = 0; i < tabKeys.Length; i++)
             {
                 int cap = i;
                 var tb = new Button
                 {
-                    Text = tabNames[i],
+                    Text = I18n.T(tabKeys[i]),
                     AutoSize = true,
-                    MinimumSize = new Size(118, 30),
+                    MinimumSize = new Size(110, 30),
                     FlatStyle = FlatStyle.Flat,
                     Margin = new Padding(0, 0, 8, 0),
                     Cursor = Cursors.Hand
@@ -3218,7 +4410,7 @@ namespace A4TechG10Remapper
             // Dedicated custom key combination box at the top of Tab 1
             var grpCustomCombo = new GroupBox
             {
-                Text = "Combinação de teclas personalizada",
+                Text = I18n.T("grp_custom"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = DwmThemeHelper.TextLight,
@@ -3241,19 +4433,8 @@ namespace A4TechG10Remapper
                 Margin = new Padding(0, 2, 8, 2),
                 ForceOrange = true
             };
-            string[] targetBtnLabels =
-            {
-                "Botão ao lado do scroll (0x40)",
-                "Botão abaixo do scroll (0x80)",
-                "Botão lateral 1 (0x08)",
-                "Botão lateral 2 (0x10)",
-                "Clique do scroll (0x04)",
-                "Botão esquerdo (0x01)",
-                "Botão direito (0x02)",
-                "Scroll para cima (+120)",
-                "Scroll para baixo (-120)"
-            };
-            foreach (var lblTxt in targetBtnLabels) cbTargetBtn.Items.Add(lblTxt);
+            string[] targetBtnKeys = { "btn_0x40", "btn_0x80", "btn_0x08", "btn_0x10", "btn_0x04", "btn_0x01", "btn_0x02", "btn_sup", "btn_sdown" };
+            foreach (var k in targetBtnKeys) cbTargetBtn.Items.Add(I18n.T(k));
             cbTargetBtn.SelectedIndex = 0;
 
             var txtRecordCombo = new RoundedKeyBox
@@ -3268,7 +4449,7 @@ namespace A4TechG10Remapper
 
             var btnClearCombo = new Button
             {
-                Text = "Limpar",
+                Text = I18n.T("btn_clear"),
                 AutoSize = true,
                 MinimumSize = new Size(80, 26),
                 Margin = new Padding(0, 0, 8, 0)
@@ -3277,7 +4458,7 @@ namespace A4TechG10Remapper
 
             var btnApplyCombo = new Button
             {
-                Text = "Aplicar",
+                Text = I18n.T("btn_apply"),
                 AutoSize = true,
                 MinimumSize = new Size(80, 26),
                 Margin = new Padding(0, 0, 0, 0)
@@ -3306,7 +4487,7 @@ namespace A4TechG10Remapper
                 }
                 else
                 {
-                    lblActiveCombos.Text = "Código: " + hex;
+                    lblActiveCombos.Text = I18n.F("code_prefix", hex);
                     lblActiveCombos.ForeColor = DwmThemeHelper.AccentBlue;
                     lblActiveCombos.Visible = true;
                 }
@@ -3317,7 +4498,7 @@ namespace A4TechG10Remapper
                 previousComboCode = recordedComboCode;
                 isRecordingCombo = true;
                 chordTokens.Clear();
-                txtRecordCombo.SetState("Pressione a tecla/atalho...", false, true);
+                txtRecordCombo.SetState(I18n.T("rec_listening"), false, true);
                 updateCodeLabel("");
                 txtRecordCombo.Focus();
             };
@@ -3410,23 +4591,25 @@ namespace A4TechG10Remapper
 
             var lblHeader = new Label
             {
-                Text = "Escolha a ação de cada botão (use ↑/↓ para navegar e Enter ou clique para confirmar):",
+                Text = I18n.T("lbl_choose_action"),
                 AutoSize = true,
+                MaximumSize = new Size(630, 0),
                 ForeColor = DwmThemeHelper.TextLight,
                 Margin = new Padding(0, 0, 0, 8)
             };
             tblButtons.Controls.Add(lblHeader, 0, 1);
             tblButtons.SetColumnSpan(lblHeader, 2);
 
-            _cb0x40 = AddButtonRow(tblButtons, 2, "Botão ao lado do scroll (0x40):", current.Button0x40, "DEFAULT", "Duplo clique (padrão do mouse)");
-            _cb0x80 = AddButtonRow(tblButtons, 3, "Botão abaixo do scroll (0x80):", current.Button0x80, "SPEED_CYCLE", "Alterar DPI (padrão do mouse)");
-            _cb0x08 = AddButtonRow(tblButtons, 4, "Botão lateral 1 (0x08):", current.Button0x08, "VOL_UP", "Volume + (padrão do mouse)");
-            _cb0x10 = AddButtonRow(tblButtons, 5, "Botão lateral 2 (0x10):", current.Button0x10, "VOL_DOWN", "Volume - (padrão do mouse)");
-            _cb0x04 = AddButtonRow(tblButtons, 6, "Clique do scroll (0x04):", current.Button0x04, "MIDDLE_CLICK", "Clique do scroll (padrão do mouse)");
-            _cb0x01 = AddButtonRow(tblButtons, 7, "Botão esquerdo (0x01):", current.Button0x01, "DEFAULT", "Clique esquerdo (padrão do mouse)");
-            _cb0x02 = AddButtonRow(tblButtons, 8, "Botão direito (0x02):", current.Button0x02, "DEFAULT", "Clique direito (padrão do mouse)");
-            _cbScrollUp = AddButtonRow(tblButtons, 9, "Scroll para cima (+120):", current.ScrollUp, "DEFAULT", "Rolar para cima (padrão do mouse)");
-            _cbScrollDown = AddButtonRow(tblButtons, 10, "Scroll para baixo (-120):", current.ScrollDown, "DEFAULT", "Rolar para baixo (padrão do mouse)");
+            var rowLabels = new Label[9];
+            _cb0x40 = AddButtonRow(tblButtons, 2, I18n.T("btn_0x40") + ":", current.Button0x40, "DEFAULT", "orig_0x40", out rowLabels[0]);
+            _cb0x80 = AddButtonRow(tblButtons, 3, I18n.T("btn_0x80") + ":", current.Button0x80, "SPEED_CYCLE", "orig_0x80", out rowLabels[1]);
+            _cb0x08 = AddButtonRow(tblButtons, 4, I18n.T("btn_0x08") + ":", current.Button0x08, "VOL_UP", "orig_0x08", out rowLabels[2]);
+            _cb0x10 = AddButtonRow(tblButtons, 5, I18n.T("btn_0x10") + ":", current.Button0x10, "VOL_DOWN", "orig_0x10", out rowLabels[3]);
+            _cb0x04 = AddButtonRow(tblButtons, 6, I18n.T("btn_0x04") + ":", current.Button0x04, "MIDDLE_CLICK", "orig_0x04", out rowLabels[4]);
+            _cb0x01 = AddButtonRow(tblButtons, 7, I18n.T("btn_0x01") + ":", current.Button0x01, "DEFAULT", "orig_0x01", out rowLabels[5]);
+            _cb0x02 = AddButtonRow(tblButtons, 8, I18n.T("btn_0x02") + ":", current.Button0x02, "DEFAULT", "orig_0x02", out rowLabels[6]);
+            _cbScrollUp = AddButtonRow(tblButtons, 9, I18n.T("btn_sup") + ":", current.ScrollUp, "DEFAULT", "orig_sup", out rowLabels[7]);
+            _cbScrollDown = AddButtonRow(tblButtons, 10, I18n.T("btn_sdown") + ":", current.ScrollDown, "DEFAULT", "orig_sdown", out rowLabels[8]);
 
             DarkSelectControl[] targetCombos = { _cb0x40, _cb0x80, _cb0x08, _cb0x10, _cb0x04, _cb0x01, _cb0x02, _cbScrollUp, _cbScrollDown };
 
@@ -3460,7 +4643,7 @@ namespace A4TechG10Remapper
                 else
                 {
                     recordedComboCode = "";
-                    txtRecordCombo.SetState("Clique aqui e pressione...", false, false);
+                    txtRecordCombo.SetState(I18n.T("rec_prompt"), false, false);
                 }
                 updateActiveCombosSummary();
             };
@@ -3481,7 +4664,7 @@ namespace A4TechG10Remapper
                 isRecordingCombo = false;
                 chordTokens.Clear();
                 recordedComboCode = "";
-                txtRecordCombo.SetState("Clique aqui e pressione...", false, false);
+                txtRecordCombo.SetState(I18n.T("rec_prompt"), false, false);
                 int idx = cbTargetBtn.SelectedIndex;
                 if (idx >= 0 && idx < targetCombos.Length)
                 {
@@ -3507,8 +4690,9 @@ namespace A4TechG10Remapper
 
             var lblTip = new Label
             {
-                Text = "Dica: o botão 0x40 já bloqueia o site win2.cn/g10. Segurar VOL+/VOL- repete de forma suave. Cuidado ao alterar o Botão Esquerdo.",
+                Text = I18n.T("tip_buttons"),
                 AutoSize = true,
+                MaximumSize = new Size(630, 0),
                 ForeColor = DwmThemeHelper.TextMuted,
                 Font = new Font("Segoe UI", 8.5f),
                 Margin = new Padding(0, 6, 0, 0)
@@ -3531,7 +4715,7 @@ namespace A4TechG10Remapper
             // Group 1: Velocidade e Scroll (com slider estilo Windows)
             var grpSpeed = new GroupBox
             {
-                Text = "Movimento e Scroll (nativo do Windows)",
+                Text = I18n.T("grp_speed"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
@@ -3581,9 +4765,11 @@ namespace A4TechG10Remapper
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                 ForeColor = DwmThemeHelper.AccentBlue
             };
-            pnlSpeedSlider.Controls.Add(new Label { Text = "Lenta", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = DwmThemeHelper.TextMuted }, 0, 0);
+            var lblSlow = new Label { Text = I18n.T("lbl_slow"), AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = DwmThemeHelper.TextMuted };
+            var lblFast = new Label { Text = I18n.T("lbl_fast"), AutoSize = true, Anchor = AnchorStyles.Right, ForeColor = DwmThemeHelper.TextMuted };
+            pnlSpeedSlider.Controls.Add(lblSlow, 0, 0);
             pnlSpeedSlider.Controls.Add(_trkSpeed, 1, 0);
-            pnlSpeedSlider.Controls.Add(new Label { Text = "Rápida", AutoSize = true, Anchor = AnchorStyles.Right, ForeColor = DwmThemeHelper.TextMuted }, 2, 0);
+            pnlSpeedSlider.Controls.Add(lblFast, 2, 0);
             pnlSpeedSlider.Controls.Add(_lblSpeedVal, 3, 0);
 
             _numStep = new DarkNumericStepper { Size = new Size(96, 26), Minimum = 1, Maximum = 10, Value = Math.Max(1, Math.Min(10, current.SpeedStep)), Margin = new Padding(0, 3, 0, 8) };
@@ -3662,19 +4848,25 @@ namespace A4TechG10Remapper
                 pnlDpiButtons.Controls.Add(bDpi);
             }
 
-            tblSpeed.Controls.Add(MakeFieldLabel("Velocidade:"), 0, 0);
+            var lblFieldSpeed = MakeFieldLabel(I18n.T("lbl_speed"));
+            var lblFieldScroll = MakeFieldLabel(I18n.T("lbl_scroll_lines"));
+            var lblFieldDbl = MakeFieldLabel(I18n.T("lbl_dbl_click"));
+            var lblFieldStep = MakeFieldLabel(I18n.T("lbl_step"));
+            var lblFieldDpi = MakeFieldLabel(I18n.T("lbl_dpi_cycle"));
+
+            tblSpeed.Controls.Add(lblFieldSpeed, 0, 0);
             tblSpeed.Controls.Add(pnlSpeedSlider, 1, 0);
             tblSpeed.SetColumnSpan(pnlSpeedSlider, 3);
 
-            tblSpeed.Controls.Add(MakeFieldLabel("Linhas do Scroll:"), 0, 1);
+            tblSpeed.Controls.Add(lblFieldScroll, 0, 1);
             tblSpeed.Controls.Add(_numScroll, 1, 1);
-            tblSpeed.Controls.Add(MakeFieldLabel("Duplo clique (ms):"), 2, 1);
+            tblSpeed.Controls.Add(lblFieldDbl, 2, 1);
             tblSpeed.Controls.Add(_numDblClick, 3, 1);
 
-            tblSpeed.Controls.Add(MakeFieldLabel("Passo (+/-):"), 0, 2);
+            tblSpeed.Controls.Add(lblFieldStep, 0, 2);
             tblSpeed.Controls.Add(_numStep, 1, 2);
 
-            tblSpeed.Controls.Add(MakeFieldLabel("Ciclo DPI (sim.):"), 0, 3);
+            tblSpeed.Controls.Add(lblFieldDpi, 0, 3);
             tblSpeed.Controls.Add(pnlDpiButtons, 1, 3);
             tblSpeed.SetColumnSpan(pnlDpiButtons, 3);
 
@@ -3684,7 +4876,7 @@ namespace A4TechG10Remapper
             // Group 2: Opções Avançadas (espelhando Propriedades de Mouse do Windows)
             var grpAdv = new GroupBox
             {
-                Text = "Opções do Ponteiro (igual ao Windows)",
+                Text = I18n.T("grp_pointer"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
@@ -3703,7 +4895,7 @@ namespace A4TechG10Remapper
             tblAdv.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
 
             int curTrails = WindowsMouseHelper.GetTrails();
-            _chkTrails = new CheckBox { Text = "Exibir rastro do ponteiro", AutoSize = true, Checked = curTrails > 1, Margin = new Padding(0, 6, 0, 6) };
+            _chkTrails = new CheckBox { Text = I18n.T("chk_trails"), AutoSize = true, Checked = curTrails > 1, Margin = new Padding(0, 6, 0, 6) };
 
             var pnlTrailLen = new TableLayoutPanel
             {
@@ -3725,15 +4917,17 @@ namespace A4TechG10Remapper
                 Enabled = curTrails > 1,
                 Margin = new Padding(4, 2, 4, 0)
             };
-            pnlTrailLen.Controls.Add(new Label { Text = "Curto", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = DwmThemeHelper.TextMuted }, 0, 0);
+            var lblShort = new Label { Text = I18n.T("lbl_short"), AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = DwmThemeHelper.TextMuted };
+            var lblLong = new Label { Text = I18n.T("lbl_long"), AutoSize = true, Anchor = AnchorStyles.Right, ForeColor = DwmThemeHelper.TextMuted };
+            pnlTrailLen.Controls.Add(lblShort, 0, 0);
             pnlTrailLen.Controls.Add(_trkTrails, 1, 0);
-            pnlTrailLen.Controls.Add(new Label { Text = "Longo", AutoSize = true, Anchor = AnchorStyles.Right, ForeColor = DwmThemeHelper.TextMuted }, 2, 0);
+            pnlTrailLen.Controls.Add(lblLong, 2, 0);
 
-            _chkPrecision = new CheckBox { Text = "Aprimorar precisão do ponteiro", AutoSize = true, Checked = WindowsMouseHelper.GetEnhancePrecision(), Margin = new Padding(0, 4, 0, 6) };
-            _chkSnapTo = new CheckBox { Text = "Mover ponteiro para o botão padrão", AutoSize = true, Checked = WindowsMouseHelper.GetSnapToDefault(), Margin = new Padding(0, 4, 0, 6) };
-            _chkVanish = new CheckBox { Text = "Ocultar ponteiro ao digitar", AutoSize = true, Checked = WindowsMouseHelper.GetVanish(), Margin = new Padding(0, 4, 0, 6) };
-            _chkSonar = new CheckBox { Text = "Localizar ponteiro com CTRL", AutoSize = true, Checked = WindowsMouseHelper.GetSonar(), Margin = new Padding(0, 4, 0, 2) };
-            _chkSwap = new CheckBox { Text = "Inverter botões esquerdo e direito", AutoSize = true, Checked = WindowsMouseHelper.GetSwapButtons(), Margin = new Padding(0, 4, 0, 2) };
+            _chkPrecision = new CheckBox { Text = I18n.T("chk_precision"), AutoSize = true, Checked = WindowsMouseHelper.GetEnhancePrecision(), Margin = new Padding(0, 4, 0, 6) };
+            _chkSnapTo = new CheckBox { Text = I18n.T("chk_snapto"), AutoSize = true, Checked = WindowsMouseHelper.GetSnapToDefault(), Margin = new Padding(0, 4, 0, 6) };
+            _chkVanish = new CheckBox { Text = I18n.T("chk_vanish"), AutoSize = true, Checked = WindowsMouseHelper.GetVanish(), Margin = new Padding(0, 4, 0, 6) };
+            _chkSonar = new CheckBox { Text = I18n.T("chk_sonar"), AutoSize = true, Checked = WindowsMouseHelper.GetSonar(), Margin = new Padding(0, 4, 0, 2) };
+            _chkSwap = new CheckBox { Text = I18n.T("chk_swap"), AutoSize = true, Checked = WindowsMouseHelper.GetSwapButtons(), Margin = new Padding(0, 4, 0, 2) };
 
             tblAdv.Controls.Add(_chkTrails, 0, 0);
             tblAdv.Controls.Add(pnlTrailLen, 1, 0);
@@ -3749,7 +4943,7 @@ namespace A4TechG10Remapper
             // Group 3: Notificações e Bandeja
             var grpApp = new GroupBox
             {
-                Text = "Notificações e Bandeja (Systray)",
+                Text = I18n.T("grp_tray"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
@@ -3766,12 +4960,12 @@ namespace A4TechG10Remapper
             };
             tblApp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             tblApp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            _chkNotify = new CheckBox { Text = "Notificações gerais", AutoSize = true, Checked = current.ShowNotifications, Margin = new Padding(0, 3, 12, 5) };
-            _chkDpiOsd = new CheckBox { Text = "Aviso DPI/Vel (sem som)", AutoSize = true, Checked = current.ShowDpiOsd, Margin = new Padding(0, 3, 12, 5) };
-            _chkHideTray = new CheckBox { Text = "Ocultar ícone da bandeja", AutoSize = true, Checked = current.HideTrayIcon, Margin = new Padding(0, 2, 12, 5) };
-            _chkAutoStart = new CheckBox { Text = "Iniciar com o Windows (no systray)", AutoSize = true, Checked = AutoStartHelper.IsEnabled(), Margin = new Padding(0, 2, 12, 5) };
-            _rbCloseTray = new RadioButton { Text = "Botão fechar minimiza para a bandeja", AutoSize = true, Checked = current.CloseToTray, ForeColor = DwmThemeHelper.TextLight, Margin = new Padding(0, 2, 12, 2) };
-            _rbCloseExit = new RadioButton { Text = "Botão fechar encerra o programa", AutoSize = true, Checked = !current.CloseToTray, ForeColor = DwmThemeHelper.TextLight, Margin = new Padding(0, 2, 12, 2) };
+            _chkNotify = new CheckBox { Text = I18n.T("chk_notify"), AutoSize = true, Checked = current.ShowNotifications, Margin = new Padding(0, 3, 12, 5) };
+            _chkDpiOsd = new CheckBox { Text = I18n.T("chk_dpi_osd"), AutoSize = true, Checked = current.ShowDpiOsd, Margin = new Padding(0, 3, 12, 5) };
+            _chkHideTray = new CheckBox { Text = I18n.T("chk_hide_tray"), AutoSize = true, Checked = current.HideTrayIcon, Margin = new Padding(0, 2, 12, 5) };
+            _chkAutoStart = new CheckBox { Text = I18n.T("chk_autostart"), AutoSize = true, Checked = AutoStartHelper.IsEnabled(), Margin = new Padding(0, 2, 12, 5) };
+            _rbCloseTray = new RadioButton { Text = I18n.T("rb_close_tray"), AutoSize = true, Checked = current.CloseToTray, ForeColor = DwmThemeHelper.TextLight, Margin = new Padding(0, 2, 12, 2) };
+            _rbCloseExit = new RadioButton { Text = I18n.T("rb_close_exit"), AutoSize = true, Checked = !current.CloseToTray, ForeColor = DwmThemeHelper.TextLight, Margin = new Padding(0, 2, 12, 2) };
             tblApp.Controls.Add(_chkNotify, 0, 0);
             tblApp.Controls.Add(_chkDpiOsd, 1, 0);
             tblApp.Controls.Add(_chkHideTray, 0, 1);
@@ -3784,7 +4978,7 @@ namespace A4TechG10Remapper
             // Group 4: Esquema de Ponteiros (integrado dentro de Mouse / Windows)
             var grpCursors = new GroupBox
             {
-                Text = "Esquema de Ponteiros (Cursores do Windows)",
+                Text = I18n.T("grp_cursors"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
@@ -3821,7 +5015,7 @@ namespace A4TechG10Remapper
 
             var btnApplyScheme = new Button
             {
-                Text = "Aplicar",
+                Text = I18n.T("btn_apply"),
                 AutoSize = true,
                 MinimumSize = new Size(92, 28),
                 Margin = new Padding(0, 0, 0, 6)
@@ -3832,7 +5026,7 @@ namespace A4TechG10Remapper
                 var item = cbSchemes.SelectedItem as CursorSchemeItem;
                 if (item != null && CursorSchemeHelper.ApplyScheme(item))
                 {
-                    _lblSaved.Text = "Cursor alterado: " + item.Name;
+                    _lblSaved.Text = I18n.F("status_cursor_changed", item.Name);
                     _lblSaved.ForeColor = Color.FromArgb(62, 198, 120);
                     _savedFadeTimer.Stop();
                     _savedFadeTimer.Start();
@@ -3850,7 +5044,7 @@ namespace A4TechG10Remapper
                 var item = cbSchemes.SelectedItem as CursorSchemeItem;
                 if (item != null && CursorSchemeHelper.ApplyScheme(item))
                 {
-                    _lblSaved.Text = "Cursor alterado: " + item.Name;
+                    _lblSaved.Text = I18n.F("status_cursor_changed", item.Name);
                     _lblSaved.ForeColor = DwmThemeHelper.AccentBlue;
                     _savedFadeTimer.Stop();
                     _savedFadeTimer.Start();
@@ -3859,7 +5053,7 @@ namespace A4TechG10Remapper
 
             var btnOpenWinCursors = new Button
             {
-                Text = "Abrir Ponteiros do Windows (.cur / .ani)",
+                Text = I18n.T("btn_win_cursors"),
                 AutoSize = true,
                 MinimumSize = new Size(256, 28),
                 Margin = new Padding(0, 2, 10, 0)
@@ -3872,7 +5066,7 @@ namespace A4TechG10Remapper
 
             var btnPollingInTab = new Button
             {
-                Text = "Medidor Polling Rate (Hz)",
+                Text = I18n.T("btn_polling"),
                 AutoSize = true,
                 MinimumSize = new Size(180, 28),
                 Margin = new Padding(0, 2, 0, 0)
@@ -3903,7 +5097,7 @@ namespace A4TechG10Remapper
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ColumnCount = 1,
-                RowCount = 6
+                RowCount = 7
             };
             stackAbout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             tabAbout.Controls.Add(stackAbout);
@@ -3915,130 +5109,152 @@ namespace A4TechG10Remapper
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = DwmThemeHelper.AccentBlue,
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 5)
             };
-            grpAboutHeader.Controls.Add(new Label
+            var lblAboutHeaderBody = new Label
             {
-                Text = "Dispositivo: VID_09DA:PID_054F  ·  Canal proprietário: MI_00&&COL04 (0xFFA0:0x00A5)\n" +
-                       "Compatível com pacotes 125 Hz (04 44 30), 250 Hz (04 41 2C) e 500 Hz (04 82 26). Sem driver legado.",
+                Text = I18n.T("about_header_body"),
                 AutoSize = true,
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.6f)
-            });
+            };
+            grpAboutHeader.Controls.Add(lblAboutHeaderBody);
             stackAbout.Controls.Add(grpAboutHeader, 0, 0);
 
             var grpDpiTips = new GroupBox
             {
-                Text = "Resolução / DPI recomendado por monitor",
+                Text = I18n.T("grp_dpi_tips"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 5)
             };
-            grpDpiTips.Controls.Add(new Label
+            var lblDpiTipsBody = new Label
             {
-                Text = "• 1280×1024 → 800 DPI     • 1440×900 → 1000 DPI     • 1680×1050 → 1200 DPI\n" +
-                       "• 1920×1200 → 1600 DPI   • Alta resolução / rápido → 2000 DPI\n" +
-                       "Quanto maior o DPI, mais pontos o cursor percorre por polegada movida.",
+                Text = I18n.T("dpi_tips_body"),
                 AutoSize = true,
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.5f)
-            });
+            };
+            grpDpiTips.Controls.Add(lblDpiTipsBody);
             stackAbout.Controls.Add(grpDpiTips, 0, 1);
 
             var grpHzTips = new GroupBox
             {
-                Text = "Taxa de Relatório / Polling Rate (MRR)",
+                Text = I18n.T("grp_hz_tips"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 5)
             };
-            grpHzTips.Controls.Add(new Label
+            var lblHzTipsBody = new Label
             {
-                Text = "• 125 Hz (8 ms) — Escritório: padrão USB, menor consumo de pilha.\n" +
-                       "• 250 Hz (4 ms) — Design de fotos: equilíbrio entre resposta e autonomia.\n" +
-                       "• 500 Hz (2 ms) — Jogos: menor atraso, mas gasta mais bateria.\n" +
-                       "Se o cursor falhar ou desfasar, reduza a taxa de relatório.",
+                Text = I18n.T("hz_tips_body"),
                 AutoSize = true,
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.5f)
-            });
+            };
+            grpHzTips.Controls.Add(lblHzTipsBody);
             stackAbout.Controls.Add(grpHzTips, 0, 2);
 
             var grpPowerTips = new GroupBox
             {
-                Text = "Economia de Energia, Bateria e Sinal RF",
+                Text = I18n.T("grp_power_tips"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 5)
             };
-            grpPowerTips.Controls.Add(new Label
+            var lblPowerTipsBody = new Label
             {
-                Text = "• Use mousepad de cor clara (economiza mais energia que preto) e pilhas recarregáveis em 500 Hz.\n" +
-                       "• Desligue a chave do mouse em viagens. Abaixo de 1,1 V / 25% o ponteiro laser pode falhar.\n" +
-                       "• Reativação: por movimento (~0,8 mA) vs. por clique (~0,01 mA).\n" +
-                       "• Sinal sem fio: quanto menor o indicador, melhor (< 120 é ótimo). Use extensão USB se houver interferência.\n" +
-                       "• Canal RF: Auto Salto (1 kit) ou Trava de Canal / Channel-lock (vários kits no mesmo local).",
+                Text = I18n.T("power_tips_body"),
                 AutoSize = true,
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.4f)
-            });
+            };
+            grpPowerTips.Controls.Add(lblPowerTipsBody);
             stackAbout.Controls.Add(grpPowerTips, 0, 3);
 
             var grpWheelTips = new GroupBox
             {
-                Text = "Scroll 4-Way (Vertical e Horizontal)",
+                Text = I18n.T("grp_wheel_tips"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 5)
             };
-            grpWheelTips.Controls.Add(new Label
+            var lblWheelTipsBody = new Label
             {
-                Text = "• Vertical: ajuste o número de linhas em Mouse / Windows → Linhas do Scroll.\n" +
-                       "• Horizontal: no Windows e em planilhas (Excel/navegador), segure Shift + gire o scroll para rolar para os lados sem precisar inclinar a rodinha.",
+                Text = I18n.T("wheel_tips_body"),
                 AutoSize = true,
-                MaximumSize = new Size(605, 0),
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.5f)
-            });
+            };
+            grpWheelTips.Controls.Add(lblWheelTipsBody);
             stackAbout.Controls.Add(grpWheelTips, 0, 4);
 
             var grpAppTips = new GroupBox
             {
-                Text = "Recursos e Atalhos do Programa",
+                Text = I18n.T("grp_app_tips"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ForeColor = Color.FromArgb(245, 130, 32),
-                Padding = new Padding(10, 6, 10, 8),
-                Margin = new Padding(0, 0, 0, 0)
+                Padding = new Padding(10, 5, 10, 7),
+                Margin = new Padding(0, 0, 0, 6)
             };
-            grpAppTips.Controls.Add(new Label
+            var lblAppTipsBody = new Label
             {
-                Text = "• Combinações: clique na caixa e aperte as teclas (F1–F24, CTRL/SHIFT/ALT/WIN, ABNT2); clique em Aplicar para salvar.\n" +
-                       "• Cores: verde-ciano = padrão de origem do mouse  ·  laranja = ação personalizada.\n" +
-                       "• 0x40 bloqueia win2.cn/g10 automaticamente e executa Duplo clique (padrão) ou seu atalho.\n" +
-                       "• Botões 0x02 / 0x04 usam clique pareado (DOWN/UP) sem bloquear o mouse principal.\n" +
-                       "• Log: filtros separados para heartbeat/scroll e movimento (MI_01). Duplo clique no .exe abre direto.",
+                Text = I18n.T("app_tips_body"),
                 AutoSize = true,
-                MaximumSize = new Size(605, 0),
+                MaximumSize = new Size(612, 0),
                 Dock = DockStyle.Top,
                 ForeColor = DwmThemeHelper.TextLight,
                 Font = new Font("Segoe UI", 8.4f)
-            });
+            };
+            grpAppTips.Controls.Add(lblAppTipsBody);
             stackAbout.Controls.Add(grpAppTips, 0, 5);
+
+            // NocturneDock-style community & author links at bottom of Sobre / Dicas
+            var linkTip = new ToolTip
+            {
+                BackColor = Color.FromArgb(15, 20, 27),
+                ForeColor = Color.FromArgb(225, 232, 238),
+                InitialDelay = 250
+            };
+            var pnlLinks = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                Margin = new Padding(0, 4, 0, 0)
+            };
+            var btnGitHub = new AboutLinkButton("GitHub", "GitHub", "https://github.com/Emertels?tab=repositories", "link_github_tip");
+            var btnYouTube = new AboutLinkButton("YouTube", "YouTube", "https://www.youtube.com/@emersonteles2379", "link_youtube_tip");
+            var btnDiscord = new AboutLinkButton("Discord", "Discord", "https://emertels.github.io/discord", "link_discord_tip");
+            var btnKofi = new AboutLinkButton("Ko-fi", "Ko-fi", "https://ko-fi.com/emertels", "link_kofi_tip");
+            AboutLinkButton[] linkButtons = { btnGitHub, btnYouTube, btnDiscord, btnKofi };
+            foreach (var lb in linkButtons)
+            {
+                linkTip.SetToolTip(lb, I18n.T(lb.TooltipKey));
+                pnlLinks.Controls.Add(lb);
+            }
+            stackAbout.Controls.Add(pnlLinks, 0, 6);
 
             // ---------------- BOTTOM BAR ----------------
             var bottomBar = new TableLayoutPanel
@@ -4053,7 +5269,7 @@ namespace A4TechG10Remapper
 
             _lblSaved = new Label
             {
-                Text = "As alterações são aplicadas automaticamente",
+                Text = I18n.T("status_auto"),
                 AutoSize = true,
                 ForeColor = DwmThemeHelper.TextMuted,
                 Anchor = AnchorStyles.Left,
@@ -4072,7 +5288,7 @@ namespace A4TechG10Remapper
 
             var btnExit = new Button
             {
-                Text = "Encerrar",
+                Text = I18n.T("btn_exit"),
                 AutoSize = true,
                 MinimumSize = new Size(86, 32),
                 Margin = new Padding(0, 0, 8, 0)
@@ -4082,7 +5298,7 @@ namespace A4TechG10Remapper
 
             var btnLog = new Button
             {
-                Text = "Log em tempo real",
+                Text = I18n.T("btn_log"),
                 AutoSize = true,
                 MinimumSize = new Size(134, 32),
                 Margin = new Padding(0, 0, 8, 0)
@@ -4105,6 +5321,99 @@ namespace A4TechG10Remapper
             rightBtns.Controls.Add(btnOpenIni);
             bottomBar.Controls.Add(rightBtns, 1, 0);
             root.Controls.Add(bottomBar, 0, 2);
+
+            _applyLanguageAction = () =>
+            {
+                langPicker.SetCode(_currentLang);
+                for (int i = 0; i < tabKeys.Length; i++)
+                    tabBtns[i].Text = I18n.T(tabKeys[i]);
+
+                grpCustomCombo.Text = I18n.T("grp_custom");
+                int prevTargetIdx = cbTargetBtn.SelectedIndex;
+                cbTargetBtn.Items.Clear();
+                foreach (var k in targetBtnKeys) cbTargetBtn.Items.Add(I18n.T(k));
+                cbTargetBtn.SelectedIndex = prevTargetIdx >= 0 ? prevTargetIdx : 0;
+                cbTargetBtn.Invalidate();
+
+                btnClearCombo.Text = I18n.T("btn_clear");
+                btnApplyCombo.Text = I18n.T("btn_apply");
+                lblHeader.Text = I18n.T("lbl_choose_action");
+                lblTip.Text = I18n.T("tip_buttons");
+
+                for (int i = 0; i < targetBtnKeys.Length; i++)
+                {
+                    rowLabels[i].Text = I18n.T(targetBtnKeys[i]) + ":";
+                    targetCombos[i].Invalidate();
+                }
+
+                if (isRecordingCombo)
+                    txtRecordCombo.SetState(I18n.T("rec_listening"), false, true);
+                else if (string.IsNullOrWhiteSpace(recordedComboCode))
+                    txtRecordCombo.SetState(I18n.T("rec_prompt"), false, false);
+                updateCodeLabel(recordedComboCode);
+
+                grpSpeed.Text = I18n.T("grp_speed");
+                lblFieldSpeed.Text = I18n.T("lbl_speed");
+                lblSlow.Text = I18n.T("lbl_slow");
+                lblFast.Text = I18n.T("lbl_fast");
+                lblFieldScroll.Text = I18n.T("lbl_scroll_lines");
+                lblFieldDbl.Text = I18n.T("lbl_dbl_click");
+                lblFieldStep.Text = I18n.T("lbl_step");
+                lblFieldDpi.Text = I18n.T("lbl_dpi_cycle");
+
+                grpAdv.Text = I18n.T("grp_pointer");
+                _chkTrails.Text = I18n.T("chk_trails");
+                lblShort.Text = I18n.T("lbl_short");
+                lblLong.Text = I18n.T("lbl_long");
+                _chkPrecision.Text = I18n.T("chk_precision");
+                _chkSnapTo.Text = I18n.T("chk_snapto");
+                _chkVanish.Text = I18n.T("chk_vanish");
+                _chkSonar.Text = I18n.T("chk_sonar");
+                _chkSwap.Text = I18n.T("chk_swap");
+
+                grpApp.Text = I18n.T("grp_tray");
+                _chkNotify.Text = I18n.T("chk_notify");
+                _chkDpiOsd.Text = I18n.T("chk_dpi_osd");
+                _chkHideTray.Text = I18n.T("chk_hide_tray");
+                _chkAutoStart.Text = I18n.T("chk_autostart");
+                _rbCloseTray.Text = I18n.T("rb_close_tray");
+                _rbCloseExit.Text = I18n.T("rb_close_exit");
+
+                grpCursors.Text = I18n.T("grp_cursors");
+                btnApplyScheme.Text = I18n.T("btn_apply");
+                btnOpenWinCursors.Text = I18n.T("btn_win_cursors");
+                btnPollingInTab.Text = I18n.T("btn_polling");
+
+                lblAboutHeaderBody.Text = I18n.T("about_header_body");
+                grpDpiTips.Text = I18n.T("grp_dpi_tips");
+                lblDpiTipsBody.Text = I18n.T("dpi_tips_body");
+                grpHzTips.Text = I18n.T("grp_hz_tips");
+                lblHzTipsBody.Text = I18n.T("hz_tips_body");
+                grpPowerTips.Text = I18n.T("grp_power_tips");
+                lblPowerTipsBody.Text = I18n.T("power_tips_body");
+                grpWheelTips.Text = I18n.T("grp_wheel_tips");
+                lblWheelTipsBody.Text = I18n.T("wheel_tips_body");
+                grpAppTips.Text = I18n.T("grp_app_tips");
+                lblAppTipsBody.Text = I18n.T("app_tips_body");
+                foreach (var lb in linkButtons)
+                    linkTip.SetToolTip(lb, I18n.T(lb.TooltipKey));
+
+                _lblSaved.Text = I18n.T("status_auto");
+                _lblSaved.ForeColor = DwmThemeHelper.TextMuted;
+                btnExit.Text = I18n.T("btn_exit");
+                btnLog.Text = I18n.T("btn_log");
+
+                if (IsHandleCreated && Visible)
+                    fitHeightToTab(activeTabIdx);
+            };
+
+            langPicker.LanguageChanged += (s, newCode) =>
+            {
+                _currentLang = I18n.NormalizeCode(newCode);
+                I18n.CurrentCode = _currentLang;
+                _applyLanguageAction();
+                if (_onLanguageChanged != null) _onLanguageChanged(_currentLang);
+            };
 
             // Wire auto-save events
             HookComboAutoSave(_cb0x40);
@@ -4229,7 +5538,7 @@ namespace A4TechG10Remapper
                     return;
                 }
             }
-            var custom = new ActionPreset(norm, "Personalizado: " + norm);
+            var custom = new ActionPreset(norm, null, !ActionCatalog.IsBuiltIn(norm));
             cb.Items.Add(custom);
             cb.SelectedItem = custom;
         }
@@ -4313,11 +5622,12 @@ namespace A4TechG10Remapper
                 HideTrayIcon = _chkHideTray.Checked,
                 ShowNotifications = _chkNotify.Checked,
                 ShowDpiOsd = _chkDpiOsd.Checked,
-                CloseToTray = _rbCloseTray.Checked
+                CloseToTray = _rbCloseTray.Checked,
+                Language = _currentLang
             };
             _onSave(updated);
 
-            _lblSaved.Text = "Salvo automaticamente (" + DateTime.Now.ToString("HH:mm:ss") + ")";
+            _lblSaved.Text = I18n.F("status_saved_at", DateTime.Now.ToString("HH:mm:ss"));
             _lblSaved.ForeColor = DwmThemeHelper.AccentBlue;
             _savedFadeTimer.Stop();
             _savedFadeTimer.Start();
@@ -4339,7 +5649,7 @@ namespace A4TechG10Remapper
             };
         }
 
-        private static DarkSelectControl AddButtonRow(TableLayoutPanel parent, int row, string label, string currentCode, string originCode, string originLabel)
+        private static DarkSelectControl AddButtonRow(TableLayoutPanel parent, int row, string label, string currentCode, string originCode, string originOverrideKey, out Label rowLabel)
         {
             var lbl = new Label
             {
@@ -4349,6 +5659,7 @@ namespace A4TechG10Remapper
                 Margin = new Padding(0, 4, 8, 8)
             };
             parent.Controls.Add(lbl, 0, row);
+            rowLabel = lbl;
 
             var cb = new DarkSelectControl
             {
@@ -4368,8 +5679,8 @@ namespace A4TechG10Remapper
                 if (isGenericDefault && !isOrigin)
                     continue;
 
-                if (isOrigin && !string.IsNullOrEmpty(originLabel))
-                    cb.Items.Add(new ActionPreset(p.Code, originLabel));
+                if (isOrigin && !string.IsNullOrEmpty(originOverrideKey))
+                    cb.Items.Add(new ActionPreset(p.Code, originOverrideKey, false));
                 else
                     cb.Items.Add(p);
 
@@ -4383,7 +5694,8 @@ namespace A4TechG10Remapper
                 cb.SelectedIndex = originIdx;
             else if (!string.IsNullOrWhiteSpace(currentCode))
             {
-                var custom = new ActionPreset(currentCode.ToUpperInvariant(), "Personalizado: " + currentCode.ToUpperInvariant());
+                string norm = currentCode.ToUpperInvariant();
+                var custom = new ActionPreset(norm, null, !ActionCatalog.IsBuiltIn(norm));
                 cb.Items.Add(custom);
                 cb.SelectedItem = custom;
             }
@@ -4474,13 +5786,19 @@ namespace A4TechG10Remapper
     internal class PollingRateForm : Form
     {
         private readonly List<int> _samples = new List<int>();
+        private readonly Panel _titleBar;
+        private readonly GroupBox _grpInfo;
+        private readonly Label _lblRefBody;
+        private readonly GroupBox _grpList;
         private readonly Label _lblList;
         private readonly Label _lblAvg;
         private readonly Label _lblActiveBand;
+        private readonly Label _lblNote;
+        private int _lastAvg = -1;
 
         public PollingRateForm()
         {
-            Text = "Taxa de Relatório (MRR / Polling Rate) - A4Tech G10-810FL";
+            Text = I18n.T("poll_title");
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(460, 290);
@@ -4491,7 +5809,7 @@ namespace A4TechG10Remapper
             HandleCreated += (s, e) => DwmThemeHelper.ApplyDarkRounded(this);
             Shown += (s, e) => DwmThemeHelper.ApplyDarkRounded(this);
 
-            var titleBar = DwmThemeHelper.BuildTitleBar(this, "Taxa de Relatório (MRR) · A4Tech G10-810FL", true, false);
+            _titleBar = DwmThemeHelper.BuildTitleBar(this, I18n.T("poll_title"), true, false);
 
             var body = new Panel
             {
@@ -4500,34 +5818,35 @@ namespace A4TechG10Remapper
                 BackColor = DwmThemeHelper.BgDark
             };
 
-            var grpInfo = new GroupBox
+            _grpInfo = new GroupBox
             {
-                Text = "Referência (G10 Multi-Mode)",
+                Text = I18n.T("poll_ref"),
                 Location = new Point(16, 10),
                 Size = new Size(256, 134),
                 ForeColor = DwmThemeHelper.TextLight
             };
-            grpInfo.Controls.Add(new Label
+            _lblRefBody = new Label
             {
-                Text = "• 125 Hz  (8 ms / Escritório)\n• 250 Hz  (4 ms / Design de fotos)\n• 500 Hz  (2 ms / Jogos)",
+                Text = I18n.T("poll_ref_body"),
                 Location = new Point(12, 26),
                 Size = new Size(232, 66),
                 ForeColor = DwmThemeHelper.TextLight
-            });
+            };
+            _grpInfo.Controls.Add(_lblRefBody);
             _lblActiveBand = new Label
             {
-                Text = "Mova o mouse para medir...",
+                Text = I18n.T("poll_wait"),
                 Location = new Point(12, 98),
                 Size = new Size(232, 22),
                 ForeColor = DwmThemeHelper.AccentBlue,
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold)
             };
-            grpInfo.Controls.Add(_lblActiveBand);
-            body.Controls.Add(grpInfo);
+            _grpInfo.Controls.Add(_lblActiveBand);
+            body.Controls.Add(_grpInfo);
 
-            var grpList = new GroupBox
+            _grpList = new GroupBox
             {
-                Text = "Lista (últimas 5)",
+                Text = I18n.T("poll_list"),
                 Location = new Point(284, 10),
                 Size = new Size(160, 134),
                 ForeColor = DwmThemeHelper.TextLight
@@ -4541,8 +5860,8 @@ namespace A4TechG10Remapper
                 Font = new Font("Consolas", 10f, FontStyle.Bold),
                 TextAlign = ContentAlignment.TopCenter
             };
-            grpList.Controls.Add(_lblList);
-            body.Controls.Add(grpList);
+            _grpList.Controls.Add(_lblList);
+            body.Controls.Add(_grpList);
 
             var pnlAvg = new Panel
             {
@@ -4553,7 +5872,7 @@ namespace A4TechG10Remapper
             pnlAvg.HandleCreated += (s, e) => DwmThemeHelper.RoundControl(pnlAvg, 10);
             _lblAvg = new Label
             {
-                Text = "Taxa Média: — Hz",
+                Text = I18n.F("poll_avg", "—"),
                 Dock = DockStyle.Fill,
                 ForeColor = DwmThemeHelper.AccentBlue,
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
@@ -4562,17 +5881,46 @@ namespace A4TechG10Remapper
             pnlAvg.Controls.Add(_lblAvg);
             body.Controls.Add(pnlAvg);
 
-            body.Controls.Add(new Label
+            _lblNote = new Label
             {
-                Text = "Leitura real via Windows Raw Input (WM_INPUT). Trocar a taxa gravada no receptor requer capturar o comando USB (Wireshark + USBPcap).",
+                Text = I18n.T("poll_note"),
                 Location = new Point(16, 208),
                 Size = new Size(428, 34),
                 ForeColor = DwmThemeHelper.TextMuted,
                 Font = new Font("Segoe UI", 8.0f)
-            });
+            };
+            body.Controls.Add(_lblNote);
 
             Controls.Add(body);
-            Controls.Add(titleBar);
+            Controls.Add(_titleBar);
+        }
+
+        public void ApplyLanguage()
+        {
+            Text = I18n.T("poll_title");
+            var titleLbl = _titleBar.Controls["TitleBarLabel"] as Label;
+            if (titleLbl != null) titleLbl.Text = I18n.T("poll_title");
+            _grpInfo.Text = I18n.T("poll_ref");
+            _lblRefBody.Text = I18n.T("poll_ref_body");
+            _grpList.Text = I18n.T("poll_list");
+            _lblNote.Text = I18n.T("poll_note");
+            if (_lastAvg >= 0)
+            {
+                _lblAvg.Text = I18n.F("poll_avg", _lastAvg);
+                UpdateBandLabel(_lastAvg);
+            }
+            else
+            {
+                _lblAvg.Text = I18n.F("poll_avg", "—");
+                _lblActiveBand.Text = I18n.T("poll_wait");
+            }
+        }
+
+        private void UpdateBandLabel(int avg)
+        {
+            if (avg >= 380) _lblActiveBand.Text = I18n.T("poll_band_500");
+            else if (avg >= 185) _lblActiveBand.Text = I18n.T("poll_band_250");
+            else _lblActiveBand.Text = I18n.T("poll_band_125");
         }
 
         public void AddSample(int hz)
@@ -4597,21 +5945,22 @@ namespace A4TechG10Remapper
             int sum = 0;
             for (int i = 0; i < _samples.Count; i++) sum += _samples[i];
             int avg = sum / _samples.Count;
-            _lblAvg.Text = "Taxa Média: " + avg + " Hz";
-
-            if (avg >= 380) _lblActiveBand.Text = "Faixa detectada: ~500 Hz (Jogos)";
-            else if (avg >= 185) _lblActiveBand.Text = "Faixa detectada: ~250 Hz (Design)";
-            else _lblActiveBand.Text = "Faixa detectada: ~125 Hz (Escritório)";
+            _lastAvg = avg;
+            _lblAvg.Text = I18n.F("poll_avg", avg);
+            UpdateBandLabel(avg);
         }
     }
 
     internal class LogForm : Form
     {
+        private readonly Panel _titleBar;
         private readonly RichTextBox _rtb;
         private readonly Panel _scrollBar;
         private readonly CheckBox _chkShowNoise;
         private readonly CheckBox _chkShowMove;
         private readonly CheckBox _chkAutoScroll;
+        private readonly Button _btnCopy;
+        private readonly Button _btnClear;
         private bool _draggingThumb = false;
         private int _dragOffsetY = 0;
 
@@ -4619,7 +5968,7 @@ namespace A4TechG10Remapper
 
         public LogForm()
         {
-            Text = "Log em tempo real - A4Tech G10-810FL (VID_09DA:PID_054F)";
+            Text = I18n.T("log_title");
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(690, 610);
@@ -4641,7 +5990,7 @@ namespace A4TechG10Remapper
 
             _chkShowNoise = new CheckBox
             {
-                Text = "Mostrar heartbeat / scroll raw",
+                Text = I18n.T("log_show_noise"),
                 Location = new Point(12, 11),
                 AutoSize = true,
                 Checked = false,
@@ -4651,7 +6000,7 @@ namespace A4TechG10Remapper
 
             _chkShowMove = new CheckBox
             {
-                Text = "Mostrar movimento",
+                Text = I18n.T("log_show_move"),
                 Location = new Point(214, 11),
                 AutoSize = true,
                 Checked = false,
@@ -4661,7 +6010,7 @@ namespace A4TechG10Remapper
 
             _chkAutoScroll = new CheckBox
             {
-                Text = "Auto-rolagem",
+                Text = I18n.T("log_autoscroll"),
                 Location = new Point(358, 11),
                 AutoSize = true,
                 Checked = true,
@@ -4669,30 +6018,30 @@ namespace A4TechG10Remapper
             };
             topBar.Controls.Add(_chkAutoScroll);
 
-            var btnCopy = new Button
+            _btnCopy = new Button
             {
-                Text = "Copiar Tudo",
+                Text = I18n.T("log_copy"),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Location = new Point(492, 7),
                 Size = new Size(96, 28)
             };
-            DwmThemeHelper.StyleButton(btnCopy);
-            btnCopy.Click += (s, e) =>
+            DwmThemeHelper.StyleButton(_btnCopy);
+            _btnCopy.Click += (s, e) =>
             {
                 if (_rtb.Text.Length > 0) Clipboard.SetText(_rtb.Text);
             };
-            topBar.Controls.Add(btnCopy);
+            topBar.Controls.Add(_btnCopy);
 
-            var btnClear = new Button
+            _btnClear = new Button
             {
-                Text = "Limpar",
+                Text = I18n.T("btn_clear"),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Location = new Point(594, 7),
                 Size = new Size(80, 28)
             };
-            DwmThemeHelper.StyleButton(btnClear);
-            btnClear.Click += (s, e) => { _rtb.Clear(); _scrollBar.Invalidate(); };
-            topBar.Controls.Add(btnClear);
+            DwmThemeHelper.StyleButton(_btnClear);
+            _btnClear.Click += (s, e) => { _rtb.Clear(); _scrollBar.Invalidate(); };
+            topBar.Controls.Add(_btnClear);
 
             var contentHost = new Panel
             {
@@ -4738,7 +6087,20 @@ namespace A4TechG10Remapper
 
             Controls.Add(contentHost);
             Controls.Add(topBar);
-            Controls.Add(DwmThemeHelper.BuildTitleBar(this, "Log em tempo real · A4Tech G10-810FL · v" + Program.AppVersion, true, true));
+            _titleBar = DwmThemeHelper.BuildTitleBar(this, I18n.T("log_title"), true, true);
+            Controls.Add(_titleBar);
+        }
+
+        public void ApplyLanguage()
+        {
+            Text = I18n.T("log_title");
+            var titleLbl = _titleBar.Controls["TitleBarLabel"] as Label;
+            if (titleLbl != null) titleLbl.Text = I18n.T("log_title");
+            _chkShowNoise.Text = I18n.T("log_show_noise");
+            _chkShowMove.Text = I18n.T("log_show_move");
+            _chkAutoScroll.Text = I18n.T("log_autoscroll");
+            _btnCopy.Text = I18n.T("log_copy");
+            _btnClear.Text = I18n.T("btn_clear");
         }
 
         private void GetScrollMetrics(out int totalLines, out int visibleLines, out int firstLine)

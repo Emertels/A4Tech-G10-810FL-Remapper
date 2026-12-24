@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/.NET%20Framework-4.0%2B%20(C%23%205)-512BD4.svg" alt=".NET Framework">
   <a href="https://www.microsoft.com/windows"><img src="https://img.shields.io/badge/OS-Windows%2010%20%2F%2011-0078D6.svg" alt="Windows"></a>
   <img src="https://img.shields.io/badge/Hardware-VID__09DA%3APID__054F-F58220.svg" alt="VID_09DA:PID_054F">
+  <img src="https://img.shields.io/badge/i18n-10%20Languages-success.svg" alt="10 Languages">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-brightgreen.svg" alt="MIT License"></a>
 </p>
 
@@ -16,6 +17,10 @@ Lightweight, portable, zero-dependency Windows utility developed by **Emerson Te
 
 <p align="center">
   <img src="MOUSE.png" alt="A4Tech G10-810FL Remapper Main Interface" width="85%">
+</p>
+
+<p align="center">
+  <img src="SOBRE.png" alt="A4Tech G10-810FL Remapper About / Tips Tab" width="85%">
 </p>
 
 ---
@@ -67,6 +72,11 @@ The **A4Tech G10-810FL** ships with firmware behaviors that are hard to tame wit
 - **📊 Live Polling Rate (Hz) Meter & Real-Time Log:**
   - Built-in real-time USB polling rate monitor (`Hz`) via `WM_INPUT` (`MI_01`).
   - Dockable log window with separate toggles for **heartbeat / raw scroll** and **mouse movement (`MI_01`)**.
+- **🌐 Native 10-Language Support (alphabetical order):**
+  - Compact top-right selector (`PT-BR ▾`) that switches the entire UI, tabs, actions, tray menu, Hz meter, live log, and *About / Tips* tab instantly (persisted as `LANGUAGE=` in `config.ini`), with automatic Windows locale detection on first launch:
+    - **Deutsch** (`de-DE`) · **English** (`en-US`) · **Español** (`es-ES`) · **Français** (`fr-FR`) · **Italiano** (`it-IT`) · **Português (BR)** (`pt-BR`) · **Русский** (`ru-RU`) · **日本語** (`ja-JP`) · **한국어** (`ko-KR`) · **简体中文** (`zh-CN`)
+- **🔗 Quick Links in *About / Tips*:**
+  - NocturneDock-style buttons for **GitHub**, **YouTube**, **Discord**, and **Ko-fi**.
 - **🎨 Dark Rounded Portable UI:** smooth rounded corners on both Windows 10 and 11, live **Active / Idle (4 s)** presence detection in the tray, and instant auto-save to `config.ini`.
 
 ---
@@ -102,6 +112,7 @@ A4Tech-G10-810FL-Remapper/
 ├── app.ico                # Icon embedded in executable and system tray
 ├── build.bat              # Native build script using csc.exe
 ├── MOUSE.png              # Main UI screenshot (Mouse Buttons)
+├── SOBRE.png              # About / Tips tab screenshot with quick links
 ├── README.md              # Project overview (Portuguese)
 ├── README.en.md           # Project overview (English)
 ├── MANUAL.md              # Quick manual (Portuguese)
