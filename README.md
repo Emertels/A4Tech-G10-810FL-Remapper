@@ -33,7 +33,6 @@ Utilitário leve, portátil e nativo para Windows desenvolvido por **Emerson Tel
 4. [Como Baixar e Usar](#-como-baixar-e-usar)
 5. [Como Compilar](#-como-compilar)
 6. [Estrutura do Repositório](#-estrutura-do-repositório)
-7. [Licença](#-licença)
 8. [Sobre o Autor](#-sobre-o-autor)
 
 ---
@@ -138,11 +137,6 @@ A4Tech-G10-810FL-Remapper/
 
 ---
 
-## 📄 Licença
-
-Distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE) para mais informações.
-
----
 
 ## 👨‍💻 Sobre o Autor
 
